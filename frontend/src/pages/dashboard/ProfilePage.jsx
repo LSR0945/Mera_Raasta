@@ -7,9 +7,20 @@ import BackButton from '../../components/common/BackButton';
 
 const INTEREST_OPTIONS = ['Technology', 'Science', 'Mathematics', 'Commerce', 'Arts', 'Medicine', 'Engineering', 'Law', 'Design', 'Business', 'Education', 'Agriculture'];
 const SKILL_LEVELS = ['beginner', 'intermediate', 'advanced'];
-const EDUCATION_LEVELS = ['10th', '12th', 'undergraduate', 'postgraduate'];
+const EDUCATION_LEVELS = [
+  { value: '9th', label: 'Class 9' },
+  { value: '10th', label: 'Class 10' },
+  { value: '11th', label: 'Class 11' },
+  { value: '12th', label: 'Class 12' },
+  { value: 'diploma', label: 'Polytechnic / Diploma' },
+  { value: 'undergraduate', label: 'Undergraduate (B.Tech, B.Sc, BA, etc.)' },
+  { value: 'postgraduate', label: 'Postgraduate (M.Tech, M.Sc, MBA, etc.)' },
+  { value: 'job_seeker', label: 'Job Seeker' },
+  { value: 'career_switcher', label: 'Career Switcher' },
+];
 const BUDGET_OPTIONS = ['low', 'medium', 'high', 'very_high'];
 const BUDGET_LABELS = { low: '₹ Budget-Friendly', medium: '₹₹ Moderate', high: '₹₹₹ Premium', very_high: '₹₹₹₹ No Limit' };
+
 
 function PhotoUpload({ currentAvatar, onUpload, role }) {
   const [preview, setPreview] = useState(currentAvatar || null);

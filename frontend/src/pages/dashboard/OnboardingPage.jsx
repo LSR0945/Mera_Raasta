@@ -330,17 +330,29 @@ export default function OnboardingPage() {
       {/* Step 0: Education Level */}
       {step === 0 && (
         <div>
-          <h1 className="text-2xl font-bold mb-6 text-zinc-900">What&apos;s your education level?</h1>
-          <div className="grid grid-cols-2 gap-3">
-            {['10th', '12th', 'undergraduate', 'postgraduate'].map((l) => (
-              <button key={l} onClick={() => { setForm({ ...form, educationLevel: l }); setStep(1); }}
-                className={`p-4 rounded-xl border-2 text-left font-semibold capitalize transition-all ${form.educationLevel === l ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-zinc-200 text-zinc-700 hover:border-zinc-300 bg-white'}`}>
-                {l}
+          <h1 className="text-2xl font-bold mb-6 text-zinc-900">What&apos;s your current education stage?</h1>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            {[
+              { id: '9th', label: 'Class 9', desc: 'Secondary school foundation' },
+              { id: '10th', label: 'Class 10', desc: 'Board exams & stream selection' },
+              { id: '11th', label: 'Class 11', desc: 'Higher secondary first year' },
+              { id: '12th', label: 'Class 12', desc: 'Boards & competitive entrance' },
+              { id: 'diploma', label: 'Polytechnic / Diploma', desc: 'Technical & vocational tracks' },
+              { id: 'undergraduate', label: 'Undergraduate', desc: 'B.Tech, B.Sc, B.Com, BA, MBBS, etc.' },
+              { id: 'postgraduate', label: 'Postgraduate', desc: 'M.Tech, MBA, M.Sc, etc.' },
+              { id: 'job_seeker', label: 'Job Seeker', desc: 'Looking for entry/first job' },
+              { id: 'career_switcher', label: 'Career Switcher', desc: 'Transitioning to new domain' },
+            ].map((item) => (
+              <button key={item.id} onClick={() => { setForm({ ...form, educationLevel: item.id }); setStep(1); }}
+                className={`p-4 rounded-xl border-2 text-left font-semibold transition-all ${form.educationLevel === item.id ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-zinc-200 text-zinc-700 hover:border-zinc-300 bg-white'}`}>
+                <div className="text-sm font-bold text-zinc-900">{item.label}</div>
+                <div className="text-xs text-zinc-500 font-normal mt-0.5">{item.desc}</div>
               </button>
             ))}
           </div>
         </div>
       )}
+
 
       {/* Step 1: Location */}
       {step === 1 && (

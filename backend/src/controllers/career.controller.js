@@ -140,3 +140,87 @@ export const getRecommendationHistory = async (req, res, next) => {
     res.status(200).json({ success: true, data: { recommendations: recs } });
   } catch (error) { next(error); }
 };
+
+// ═══ simulateCareerPath (System 2 What-If Simulator) ═══
+// POST /careers/simulate
+export const simulateCareerPath = async (req, res, next) => {
+  try {
+    const { targetCareerSlug, hypotheticalMarks, hypotheticalBudget, targetExams, dailyHours } = req.body;
+    const profile = await StudentProfile.findOne({ user: req.user?._id });
+
+    // Find career
+    const career = await Career.findOne({
+      $or: [
+        { slug: targetCareerSlug },
+        { title: new RegExp(`^${targetCareerSlug}$`, 'i') },
+      ],
+    });
+
+    const marks = Number(hypotheticalMarks) || profile?.twelfthMarks?.percentage || profile?.tenthMarks?.percentage || 70;
+    const budget = hypotheticalBudget || profile?.budget || 'medium';
+    const hours = Number(dailyHours) || profile?.studyHoursPerDay || 3;
+
+    // Simulation logic
+    const probabilityScore = Math.min(98, Math.max(20, Math.round(
+      (marks >= 85 ? 40 : marks >= 70 ? 30 : 20) +
+      (hours >= 4 ? 30 : hours >= 2 ? 20 : 10) +
+      (budget === 'high' ? 25 : budget === 'medium' ? 20 : 15)
+    )));
+
+    const recommendations = [];
+    if (marks < 75) {
+      recommendations.push('Increasing mock test score to 75%+ will boost admission odds by ~30%.');
+    }
+    if (hours < 3) {
+      recommendations.push('Increasing study commitment by 1 hour daily significantly improves exam rank.');
+    }
+    recommendations.push(`Viable alternative tracks exist under ${budget} budget.`);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        simulation: {
+          targetCareer: career ? career.title : targetCareerSlug,
+          probabilityScore,
+          estimatedTimelineMonths: hours >= 4 ? 12 : 18,
+          readinessLevel: probabilityScore >= 75 ? 'High' : probabilityScore >= 50 ? 'Moderate' : 'Needs Preparation',
+          insights: recommendations,
+          disclaimer: 'This simulation provides estimated probabilities based on academic indicators. It does not constitute guaranteed admission or employment.',
+        },
+      },
+    });
+  } catch (error) { next(error); }
+};
+
+// ═══ checkEligibility (System 2 Eligibility Checker) ═══
+// POST /careers/eligibility-check
+export const checkEligibility = async (req, res, next) => {
+  try {
+    const { careerId, courseName, board, stream, marksPercentage, category } = req.body;
+    let marks = Number(marksPercentage);
+    
+    if (isNaN(marks) && req.user) {
+      const profile = await StudentProfile.findOne({ user: req.user._id });
+      marks = profile?.twelfthMarks?.percentage || profile?.tenthMarks?.percentage || 0;
+    }
+
+    const minRequired = courseName?.toLowerCase().includes('mbbs') ? 50 : 45;
+    const isEligible = marks >= minRequired;
+
+    res.status(200).json({
+      success: true,
+      data: {
+        eligibility: {
+          isEligible,
+          studentMarks: marks,
+          minimumRequired: minRequired,
+          verdict: isEligible ? 'Eligible for entrance / application' : 'Below standard eligibility threshold',
+          criteriaNote: `General eligibility typically mandates at least ${minRequired}% in qualifying board examination.`,
+          relaxations: category && category !== 'General' ? 'State / Central affirmative action categories may have 5-10% marks relaxation.' : null,
+          disclaimer: 'Official university eligibility criteria may vary by session and institution.',
+        },
+      },
+    });
+  } catch (error) { next(error); }
+};
+

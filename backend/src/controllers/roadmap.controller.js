@@ -656,6 +656,7 @@ async function generateAutoRoadmap(userId, profile) {
   await Roadmap.deleteMany({ student: userId });
 
   // Naya roadmap create karo
+  const stages = computeStagesFromNodes(nodes);
   const roadmap = await Roadmap.create({
     student: userId,
     career: careerDoc?._id || null,
@@ -665,7 +666,9 @@ async function generateAutoRoadmap(userId, profile) {
     milestones,
     overallProgress: 0,
     userProfile: profileData,
+    stages,
   });
+
 
   logActivity(userId, 'Auto-generated personalized roadmap', 'roadmap', { career: careerTitle, steps: nodes.length, interests });
 
@@ -765,6 +768,9 @@ export const createRoadmap = async (req, res, next) => {
     // Purana roadmap delete karo
     await Roadmap.deleteMany({ student: req.user._id });
 
+    // Stages calculate karo
+    const stages = computeStagesFromNodes(nodes);
+
     // Naya roadmap save karo database mein
     const roadmap = await Roadmap.create({
       student: req.user._id,
@@ -775,7 +781,9 @@ export const createRoadmap = async (req, res, next) => {
       milestones,
       overallProgress: 0,
       userProfile: profileData,
+      stages,
     });
+
 
     logActivity(req.user._id, 'Created personalized roadmap', 'roadmap', { career: careerTitle, steps: nodes.length });
 
@@ -819,8 +827,12 @@ export const updateNodeProgress = async (req, res, next) => {
       });
     }
 
+    // Recompute & synchronize stages[] from nodes[] (Layer 2 synchronization)
+    roadmap.stages = computeStagesFromNodes(roadmap.nodes, roadmap.stages);
+
     // Database mein save karo
     await roadmap.save();
+
     res.status(200).json({ success: true, message: 'Node updated', data: { roadmap } });
   } catch (error) {
     // Agar roadmap corrupt hai to delete karo
@@ -990,6 +1002,7 @@ export const generateFromForm = async (req, res, next) => {
 
     await Roadmap.deleteMany({ student: req.user._id });
 
+    const stages = computeStagesFromNodes(nodes);
     const roadmap = await Roadmap.create({
       student: req.user._id,
       career: careerDoc?._id || null,
@@ -1004,7 +1017,9 @@ export const generateFromForm = async (req, res, next) => {
         interests: resolvedInterests,
         budget: profileData.budget,
       },
+      stages,
     });
+
 
     logActivity(req.user._id, 'Generated roadmap from form', 'roadmap', {
       career: careerTitle,
@@ -1046,7 +1061,9 @@ export const updateRoadmap = async (req, res, next) => {
 
       const completed = roadmap.nodes.filter(n => n.status === 'completed').length;
       roadmap.overallProgress = roadmap.nodes.length ? Math.round((completed / roadmap.nodes.length) * 100) : 0;
+      roadmap.stages = computeStagesFromNodes(roadmap.nodes, roadmap.stages);
     }
+
 
     await roadmap.save();
     logActivity(req.user._id, 'Updated roadmap', 'roadmap', { title: roadmap.title });
@@ -1054,13 +1071,262 @@ export const updateRoadmap = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
-// ═══ deleteRoadmap — Roadmap reset/delete karo ═══
-// DELETE /roadmap — pura roadmap delete, user naya bana sake
-export const deleteRoadmap = async (req, res, next) => {
+// ═══ computeStagesFromNodes (Pure synchronization function: Layer 1 nodes[] -> Layer 2 stages[]) ═══
+export function computeStagesFromNodes(nodes = [], existingStages = []) {
+  if (!nodes || nodes.length === 0) return [];
+
+  // Group nodes into stages (e.g. 3-4 nodes per stage, or based on node categories)
+  const stageSize = Math.max(2, Math.ceil(nodes.length / 3));
+  const stagesCount = Math.ceil(nodes.length / stageSize);
+  const stages = [];
+
+  for (let s = 0; s < stagesCount; s++) {
+    const fromOrder = s * stageSize + 1;
+    const toOrder = Math.min((s + 1) * stageSize, nodes.length);
+    const stageNodes = nodes.filter(n => n.order >= fromOrder && n.order <= toOrder);
+
+    // Calculate stage status & progress from nodes
+    const totalProgress = stageNodes.reduce((acc, n) => acc + (n.progress || 0), 0);
+    const avgProgress = stageNodes.length ? Math.round(totalProgress / stageNodes.length) : 0;
+    const allCompleted = stageNodes.length > 0 && stageNodes.every(n => n.status === 'completed');
+    const anyInProgress = stageNodes.some(n => n.status === 'in_progress' || (n.progress > 0 && n.progress < 100));
+
+    let status = 'pending';
+    if (allCompleted) status = 'completed';
+    else if (anyInProgress || avgProgress > 0) status = 'in_progress';
+
+    // Extract subjects and topics from node titles and descriptions
+    const subjectsMap = {};
+    stageNodes.forEach(node => {
+      const titleWords = node.title.split(/[:\-\(\)]/)[0].trim();
+      const subjectName = titleWords || 'Core Curriculum';
+      if (!subjectsMap[subjectName]) {
+        subjectsMap[subjectName] = new Set();
+      }
+      if (node.description) {
+        node.description.split(/[,.]/).map(t => t.trim()).filter(Boolean).slice(0, 3).forEach(top => {
+          subjectsMap[subjectName].add(top);
+        });
+      }
+    });
+
+    const subjects = Object.entries(subjectsMap).map(([name, topicsSet]) => ({
+      name,
+      topics: Array.from(topicsSet).slice(0, 5),
+      linkedLmsCourseIds: [],
+      linkedQuizIds: [],
+      recommendedTeacherProfileIds: [],
+    }));
+
+    const stageTitles = [
+      'Foundations & Core Prerequisites',
+      'Intermediate Skill Mastery & Practical Application',
+      'Advanced Specialization & Industry Readiness',
+      'Final Assessment, Portfolio & Placements',
+    ];
+
+    stages.push({
+      stageIndex: s + 1,
+      title: stageTitles[s] || `Stage ${s + 1}: Execution & Mastery`,
+      nodeOrderRange: { from: fromOrder, to: toOrder },
+      estimatedDurationMonths: stageNodes.length * 1.5,
+      status,
+      progress: avgProgress,
+      subjects,
+      learningObjectives: stageNodes.map(n => n.title),
+      requiredSkills: stageNodes.map(n => n.category),
+    });
+  }
+
+  return stages;
+}
+
+// ═══ generateDefaultStudyTimetable ═══
+export function generateDefaultStudyTimetable(dailyStudyHours = 2, preferredLanguage = 'en') {
+  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+  const times = dailyStudyHours >= 3 
+    ? [{ time: '06:00 - 07:30 PM', dur: 90 }, { time: '08:00 - 09:30 PM', dur: 90 }]
+    : [{ time: '07:00 - 08:30 PM', dur: 90 }];
+
+  return days.map(day => ({
+    day,
+    slots: times.map((t, i) => ({
+      timeLabel: t.time,
+      subject: i === 0 ? 'Core Subject Learning' : 'Practice & Revision',
+      activityType: i === 0 ? 'theory' : 'practice',
+      durationMin: t.dur,
+    })),
+  }));
+}
+
+// ═══ generateFromWizard (System 10 Enhanced Roadmap Wizard) ═══
+// POST /roadmap/wizard
+export const generateFromWizard = async (req, res, next) => {
   try {
-    const roadmap = await Roadmap.findOneAndDelete({ student: req.user._id });
-    if (!roadmap) return res.status(404).json({ success: false, message: 'No roadmap found' });
-    logActivity(req.user._id, 'Reset roadmap', 'roadmap', { title: roadmap.title });
-    res.status(200).json({ success: true, message: 'Roadmap deleted. You can now create a new one.' });
+    const {
+      desiredCareer,
+      desiredCourse,
+      targetExams = [],
+      district,
+      state,
+      willingToRelocate,
+      budgetInr,
+      dailyStudyHours = 2,
+      preferredLanguage = 'en',
+      learningMode = 'hybrid',
+      deviceAvailability = 'smartphone_only',
+    } = req.body;
+
+    const goal = desiredCareer || desiredCourse || 'Professional Career';
+    const profile = await StudentProfile.findOne({ user: req.user._id });
+    const educationLevel = profile?.educationLevel || '12th';
+
+    // Find career matching if available
+    const careerDoc = await Career.findOne({
+      $or: [
+        { title: new RegExp(`^${goal.trim()}$`, 'i') },
+        { slug: goal.toLowerCase().replace(/[^a-z0-9]+/g, '-') },
+      ],
+    });
+
+    // Check predefined templates or fallback
+    let nodes = [];
+    const slug = careerDoc?.slug || goal.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    if (CAREER_ROADMAPS[slug]) {
+      nodes = CAREER_ROADMAPS[slug](profile || {});
+    } else {
+      nodes = [
+        {
+          title: `Step 1: ${goal} Academic Foundation`,
+          description: `Focus on fundamental subjects for ${goal} at ${educationLevel} level.`,
+          type: 'education', category: 'learning', difficulty: 'medium', estimatedDuration: '3 months',
+          resources: [{ title: 'Official Curriculum / NCERT', url: 'https://ncert.nic.in', type: 'free' }],
+          tips: 'Build strong conceptual clarity before moving to complex topics.',
+          whyThis: 'Essential prerequisite for competitive success.',
+          order: 1,
+        },
+        {
+          title: `Step 2: Core Subject Proficiency & Syllabus Coverage`,
+          description: `Cover all key chapters and standard reference materials for target exams: ${targetExams.join(', ') || 'Standard Boards'}.`,
+          type: 'skill', category: 'practice', difficulty: 'medium', estimatedDuration: '4 months',
+          resources: [{ title: 'Practice Modules & Mock Quizzes', url: '', type: 'free' }],
+          tips: 'Dedicate at least 90 minutes daily to numericals and problem-solving.',
+          whyThis: 'Deep domain mastery is required to qualify entrance stages.',
+          order: 2,
+        },
+        {
+          title: `Step 3: Mock Tests & Revision Cycles`,
+          description: `Solve 10+ previous year question papers and identify weak topics.`,
+          type: 'practice', category: 'practice', difficulty: 'hard', estimatedDuration: '2 months',
+          resources: [{ title: 'Previous Year Papers', url: '', type: 'free' }],
+          tips: 'Analyze every mock test error within 24 hours of completing it.',
+          whyThis: 'Time management and accuracy under pressure are key.',
+          order: 3,
+        },
+        {
+          title: `Step 4: Entrance Application & Final Preparation`,
+          description: `Track application deadlines and take timed grand tests.`,
+          type: 'application', category: 'milestone', difficulty: 'medium', estimatedDuration: '1 month',
+          resources: [{ title: 'Application Portal', url: '', type: 'platform' }],
+          tips: 'Keep all required certificates and identification documents organized.',
+          whyThis: 'Smooth transition to desired course enrollment.',
+          order: 4,
+        },
+      ];
+    }
+
+    const milestones = [
+      { percent: 25, reached: false },
+      { percent: 50, reached: false },
+      { percent: 75, reached: false },
+      { percent: 100, reached: false },
+    ];
+
+    const stages = computeStagesFromNodes(nodes);
+    const studyTimetable = generateDefaultStudyTimetable(Number(dailyStudyHours) || 2, preferredLanguage);
+
+    const planAlternatives = {
+      planA: {
+        title: `Primary Path: Top Tier Institutes via ${targetExams[0] || 'Standard Entrance'}`,
+        summary: `Full focus on primary entrance exams with top rank target.`,
+        eligibilityStatus: 'eligible',
+        estimatedCostInr: budgetInr ? Number(budgetInr) : 50000,
+        timelineMonths: 12,
+      },
+      planB: {
+        title: `Alternative Path: State Universities & Central Colleges`,
+        summary: `Strong second-option colleges with lower cutoffs and affordable fees.`,
+        eligibilityStatus: 'eligible',
+        estimatedCostInr: budgetInr ? Math.round(Number(budgetInr) * 0.6) : 30000,
+        timelineMonths: 12,
+      },
+      planC: {
+        title: `Backup / Vocational Fast-Track`,
+        summary: `Direct admission or diploma route with practical certifications.`,
+        eligibilityStatus: 'eligible',
+        estimatedCostInr: budgetInr ? Math.round(Number(budgetInr) * 0.4) : 20000,
+        timelineMonths: 6,
+      },
+    };
+
+    await Roadmap.deleteMany({ student: req.user._id });
+
+    const roadmap = await Roadmap.create({
+      student: req.user._id,
+      career: careerDoc?._id || null,
+      title: `Path to ${goal}`,
+      description: `Comprehensive roadmap for ${goal} tailored to ${educationLevel} student.`,
+      nodes,
+      milestones,
+      overallProgress: 0,
+      userProfile: {
+        educationLevel,
+        skills: profile?.skills?.map(s => s.name) || [],
+        interests: profile?.interests || [],
+        budget: profile?.budget || 'medium',
+      },
+      goalInput: {
+        desiredCareer,
+        desiredCourse,
+        targetExams,
+        district,
+        state,
+        willingToRelocate: Boolean(willingToRelocate),
+        budgetInr: Number(budgetInr) || 0,
+        dailyStudyHours: Number(dailyStudyHours) || 2,
+        preferredLanguage,
+        learningMode,
+        deviceAvailability,
+      },
+      planAlternatives,
+      stages,
+      studyTimetable,
+      isEstimateDisclaimerShown: true,
+      teacherRecsGeneratedAt: new Date(),
+    });
+
+    logActivity(req.user._id, 'Generated roadmap from wizard', 'roadmap', {
+      goal,
+      educationLevel,
+      stages: stages.length,
+      nodes: nodes.length,
+    });
+
+    res.status(201).json({ success: true, message: 'Roadmap generated successfully via Wizard', data: { roadmap } });
   } catch (error) { next(error); }
 };
+
+// ═══ regenerateRoadmap ═══
+// POST /roadmap/regenerate
+export const regenerateRoadmap = async (req, res, next) => {
+  try {
+    const existing = await Roadmap.findOne({ student: req.user._id });
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'No existing roadmap found to regenerate' });
+    }
+    const goalInput = existing.goalInput ? (existing.goalInput.toObject ? existing.goalInput.toObject() : existing.goalInput) : {};
+    req.body = { ...goalInput, ...(req.body || {}) };
+    return generateFromWizard(req, res, next);
+  } catch (error) { next(error); }
+};
+

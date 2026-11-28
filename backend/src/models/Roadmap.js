@@ -41,24 +41,104 @@ const MilestoneSchema = new mongoose.Schema({
   reachedAt: { type: Date },                     // Kab pahuncha — date time store hota hai
 }, { _id: false });
 
+// ═══ Stage Subject Schema ═══
+const StageSubjectSchema = new mongoose.Schema({
+  name: { type: String, required: true },
+  topics: [{ type: String }],
+  linkedLmsCourseIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'LmsCourse' }],
+  linkedQuizIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'LmsQuiz' }],
+  recommendedTeacherProfileIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'TeacherProfile' }],
+}, { _id: false });
+
+// ═══ Roadmap Stage Schema (Layer 2 - Computed View Layer) ═══
+const StageSchema = new mongoose.Schema({
+  stageIndex: { type: Number, required: true },
+  title: { type: String, required: true },
+  nodeOrderRange: {
+    from: { type: Number, default: 0 },
+    to: { type: Number, default: 0 },
+  },
+  estimatedDurationMonths: { type: Number, default: 6 },
+  status: { type: String, enum: ['pending', 'in_progress', 'completed'], default: 'pending' },
+  progress: { type: Number, default: 0, min: 0, max: 100 },
+  subjects: [StageSubjectSchema],
+  learningObjectives: [{ type: String }],
+  requiredSkills: [{ type: String }],
+}, { _id: false });
+
+// ═══ Study Timetable Slot Schema ═══
+const TimetableSlotSchema = new mongoose.Schema({
+  timeLabel: { type: String, required: true }, // e.g. "06:00 - 07:30 PM"
+  subject: { type: String, required: true },
+  activityType: { type: String, enum: ['theory', 'practice', 'revision', 'quiz', 'project'], default: 'theory' },
+  durationMin: { type: Number, default: 60 },
+}, { _id: false });
+
+const TimetableDaySchema = new mongoose.Schema({
+  day: { type: String, enum: ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'], required: true },
+  slots: [TimetableSlotSchema],
+}, { _id: false });
+
 // ═══ Main Roadmap Schema ═══
 // Ye poora roadmap ka structure hai — ek student ka ek roadmap hoga
 const RoadmapSchema = new mongoose.Schema({
   student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
-  // Student — kaunsa user hai jiska roadmap hai (har user ka ek hi roadmap)
   career: { type: mongoose.Schema.Types.ObjectId, ref: 'Career', default: null },
-  // Career — kis career ke liye roadmap hai (Software Engineer, Doctor etc.)
-  title: { type: String, required: true },       // Roadmap ka title, jaise "Path to Software Engineer"
-  description: { type: String, default: '' },    // Roadmap ki description
-  nodes: { type: [NodeSchema], default: [] },    // Saare steps — array of nodes
-  milestones: { type: [MilestoneSchema], default: [] },  // Milestones — 25%, 50%, 75%, 100%
-  overallProgress: { type: Number, default: 0 }, // Total progress kitna hua (0-100%)
-  userProfile: {                                 // Roadmap banate waqt user ka profile kaisa tha
-    educationLevel: String,                      // Education level — 10th, 12th, UG, PG
-    skills: [String],                            // User ki skills — JavaScript, Python etc.
-    interests: [String],                         // User ki interests — Technology, Science etc.
-    budget: String,                              // Budget — low, medium, high
+  title: { type: String, required: true },
+  description: { type: String, default: '' },
+  nodes: { type: [NodeSchema], default: [] },
+  milestones: { type: [MilestoneSchema], default: [] },
+  overallProgress: { type: Number, default: 0 },
+  userProfile: {
+    educationLevel: String,
+    skills: [String],
+    interests: [String],
+    budget: String,
   },
-}, { timestamps: true });  // createdAt aur automatic save hoga
+
+  // ─── Extended Fields (System 10 & Unified Roadmap Architecture) ───
+  goalInput: {
+    desiredCareer: String,
+    desiredCourse: String,
+    targetExams: [String],
+    district: String,
+    state: String,
+    willingToRelocate: Boolean,
+    budgetInr: Number,
+    dailyStudyHours: Number,
+    preferredLanguage: String,
+    learningMode: String,
+    deviceAvailability: String,
+  },
+  planAlternatives: {
+    planA: {
+      title: String,
+      summary: String,
+      eligibilityStatus: String,
+      estimatedCostInr: Number,
+      timelineMonths: Number,
+    },
+    planB: {
+      title: String,
+      summary: String,
+      eligibilityStatus: String,
+      estimatedCostInr: Number,
+      timelineMonths: Number,
+    },
+    planC: {
+      title: String,
+      summary: String,
+      eligibilityStatus: String,
+      estimatedCostInr: Number,
+      timelineMonths: Number,
+    },
+  },
+  stages: { type: [StageSchema], default: [] }, // Computed view synchronized with nodes[]
+  studyTimetable: { type: [TimetableDaySchema], default: [] },
+
+  isEstimateDisclaimerShown: { type: Boolean, default: true },
+  teacherRecsGeneratedAt: Date,
+}, { timestamps: true });
+
 
 export default mongoose.models.Roadmap || mongoose.model('Roadmap', RoadmapSchema);

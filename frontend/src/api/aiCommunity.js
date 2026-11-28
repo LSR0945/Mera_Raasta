@@ -3,15 +3,43 @@ import api, { API_URL } from './axios';
 export const aiAPI = {
   chat: (data) => api.post('/ai/chat', data),
   chatStream: async function*(data) {
-    const response = await fetch(`${API_URL}/ai/chat/stream`, {
+    const doFetch = (token) => fetch(`${API_URL}/ai/chat/stream`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': `Bearer ${localStorage.getItem('accessToken') || ''}`,
+        'Authorization': `Bearer ${token || ''}`,
       },
       credentials: 'include',
       body: JSON.stringify(data),
     });
+
+    let response = await doFetch(localStorage.getItem('accessToken'));
+
+    if (response.status === 401) {
+      const refreshRes = await fetch(`${API_URL}/auth/refresh`, {
+        method: 'POST',
+        credentials: 'include',
+      });
+      if (refreshRes.ok) {
+        const refreshed = await refreshRes.json().catch(() => null);
+        const newToken = refreshed?.data?.accessToken;
+        if (newToken) {
+          localStorage.setItem('accessToken', newToken);
+          response = await doFetch(newToken);
+        }
+      }
+    }
+
+    if (!response.ok || !response.body) {
+      let msg = 'Failed to connect to AI service';
+      try {
+        const errBody = await response.json();
+        if (errBody?.message) msg = errBody.message;
+      } catch {}
+      const err = new Error(msg);
+      err.status = response.status;
+      throw err;
+    }
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder();
@@ -38,7 +66,6 @@ export const aiAPI = {
   clearHistory: () => api.delete('/ai/chat/history'),
   getHistory: () => api.get('/ai/chat/history'),
 
-  // ChatGPT jaisa multi-chat
   listSessions: () => api.get('/ai/chat/sessions'),
   createSession: () => api.post('/ai/chat/sessions'),
   getSession: (id) => api.get(`/ai/chat/sessions/${id}`),

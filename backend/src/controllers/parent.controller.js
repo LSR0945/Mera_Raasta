@@ -3,12 +3,10 @@ import { AppError } from '../utils/helpers.js';
 import Roadmap from '../models/Roadmap.js';
 import StudentProfile from '../models/StudentProfile.js';
 
-// Parent ke children User.parent field se aate hain (StudentProfile me parent field nahi hai)
 async function getMyChildren(parentId) {
   return User.find({ parent: parentId }).select('-password -refreshToken');
 }
 
-// Security: child sirf apne hi parent ko dikhe
 async function assertOwnChild(parentId, childId) {
   const child = await User.findOne({ _id: childId, parent: parentId }).select('-password -refreshToken');
   if (!child) throw new AppError('Child not found', 404);
@@ -17,22 +15,55 @@ async function assertOwnChild(parentId, childId) {
 
 export const getChildren = async (req, res, next) => {
   try {
-    const children = await getMyChildren(req.user._id);
+    const rawChildren = await getMyChildren(req.user._id);
+    const childIds = rawChildren.map((c) => c._id);
+    const [roadmaps, profiles] = await Promise.all([
+      Roadmap.find({ student: { $in: childIds } }).select('student overallProgress title').lean(),
+      StudentProfile.find({ user: { $in: childIds } }).select('user interests onboardingCompleted').lean(),
+    ]);
+
+    const roadmapMap = new Map(roadmaps.map((r) => [String(r.student), r]));
+    const profileMap = new Map(profiles.map((p) => [String(p.user), p]));
+
+    const children = rawChildren.map((c) => {
+      const obj = c.toObject();
+      const rm = roadmapMap.get(String(c._id));
+      const prof = profileMap.get(String(c._id));
+      return {
+        ...obj,
+        progress: rm?.overallProgress || 0,
+        hasRoadmap: Boolean(rm),
+        interest: prof?.interests?.[0] || obj.subjects?.[0] || '',
+        onboardingCompleted: Boolean(prof?.onboardingCompleted),
+        lastActive: obj.lastLogin || obj.updatedAt,
+      };
+    });
+
     res.status(200).json({ success: true, data: { children } });
   } catch (error) { next(error); }
 };
 
 export const addChild = async (req, res, next) => {
   try {
-    const { name, email, password, class: childClass, interest } = req.body;
+    const name = String(req.body.name || '').trim();
+    const email = String(req.body.email || '').trim().toLowerCase();
+    const { password, class: childClass, interest } = req.body;
     if (!name || !email || !password) return next(new AppError('Name, email and password required', 400));
+    if (String(password).length < 8) return next(new AppError('Password must be at least 8 characters', 400));
+
     const existing = await User.findOne({ email });
     if (existing) return next(new AppError('Email already in use', 400));
+
     const child = await User.create({
-      name, email, password, role: 'student',
-      parent: req.user._id, class: childClass, subjects: interest ? [interest] : []
+      name,
+      email,
+      password,
+      role: 'student',
+      parent: req.user._id,
+      class: childClass,
+      subjects: interest ? [interest] : [],
+      isEmailVerified: true,
     });
-    // Parent ke children array me bhi link karo
     await User.updateOne({ _id: req.user._id }, { $addToSet: { children: child._id } });
     res.status(201).json({ success: true, message: 'Child added', data: { child: { id: child._id, name: child.name, email: child.email } } });
   } catch (error) { next(error); }
@@ -43,7 +74,6 @@ export const getChild = async (req, res, next) => {
     const child = await assertOwnChild(req.user._id, req.params.childId);
     const profile = await StudentProfile.findOne({ user: child._id });
     const roadmap = await Roadmap.findOne({ student: child._id });
-
     res.status(200).json({ success: true, data: { child, profile, roadmap } });
   } catch (error) { next(error); }
 };

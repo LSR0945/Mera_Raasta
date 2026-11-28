@@ -1,11 +1,11 @@
 // ===== AI Chat Route =====
-// POST /api/chat — { message, chatHistory } bhejo, SSE stream wapas milega
-// (chunk-by-chunk data: {"chunk":"..."} lines + data: {"done":true} at the end)
 import express from 'express';
 import { chatStream } from '../controllers/chat.controller.js';
+import { authenticate } from '../middleware/auth.js';
+import { chatLimiter } from '../middleware/rateLimiter.js';
 
 const router = express.Router();
 
-router.post('/', chatStream);
+router.post('/', authenticate, chatLimiter, chatStream);
 
 export default router;

@@ -35,7 +35,6 @@ const MentorStudentsPage = lazy(() => import('./pages/dashboard/MentorStudentsPa
 const MentorStudentDetailPage = lazy(() => import('./pages/dashboard/MentorStudentDetailPage'));
 const MentorReviewsPage = lazy(() => import('./pages/dashboard/MentorReviewsPage'));
 const NearbyCollegesPage = lazy(() => import('./pages/dashboard/NearbyCollegesPage'));
-const PlaceholderPage = lazy(() => import('./pages/dashboard/PlaceholderPage'));
 
 const ProtectedRoute = ({ children }) => { const { user, loading } = useAuth(); if (loading) return <LoadingSpinner fullScreen />; return user ? children : <Navigate to="/login" replace />; };
 const PublicRoute = ({ children }) => { const { user, loading } = useAuth(); if (loading) return <LoadingSpinner fullScreen />; return user ? <Navigate to="/dashboard" replace /> : children; };
@@ -81,8 +80,8 @@ export default function App() {
           <Route path="/dashboard/students" element={<MentorStudentsPage />} />
           <Route path="/dashboard/students/:studentId" element={<MentorStudentDetailPage />} />
           <Route path="/dashboard/reviews" element={<MentorReviewsPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
         </Route>
+        <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
     </Suspense>
   );

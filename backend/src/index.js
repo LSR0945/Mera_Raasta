@@ -61,8 +61,8 @@ process.on('unhandledRejection', (reason) => {
   }
 });
 
-// Vercel Serverless Function ke liye app.listen sirf local development me chalega
-if (process.env.NODE_ENV !== 'production' && !process.env.VERCEL) {
+// Vercel Serverless Function me app.listen skip hota hai, baaki sab servers par start chalega
+if (!process.env.VERCEL) {
   start();
 }
 

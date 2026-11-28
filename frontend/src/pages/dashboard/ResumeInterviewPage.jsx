@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import BackButton from '../../components/common/BackButton';
 
@@ -10,26 +11,39 @@ export default function ResumeInterviewPage() {
   const [answers, setAnswers] = useState({});
   const [submitted, setSubmitted] = useState(false);
   const [score, setScore] = useState(0);
+  const [loading, setLoading] = useState(true);
 
-  useEffect(() => { api.get('/quizzes').then(({ data }) => setQuizzes(data.data.quizzes || [])).catch(() => {}); }, []);
+  useEffect(() => {
+    api.get('/quizzes')
+      .then(({ data }) => setQuizzes(data.data.quizzes || []))
+      .catch(() => {})
+      .finally(() => setLoading(false));
+  }, []);
 
-  const startQuiz = async (slug) => {
+  const startQuiz = async (quiz) => {
     try {
-      const { data } = await api.get(`/quizzes/${slug}`);
-      setQuestions(data.data.questions || []);
-      setSelectedQuiz(slug);
+      const { data } = await api.get(`/quizzes/${quiz.slug}`);
+      const loadedQuiz = data.data.quiz;
+      const qs = loadedQuiz?.questions || data.data.questions || [];
+      if (!qs.length) return toast.error('No questions available in this quiz yet.');
+      setQuestions(qs);
+      setSelectedQuiz(loadedQuiz?.title || quiz.title);
       setCurrentQ(0);
       setAnswers({});
       setSubmitted(false);
       setScore(0);
-    } catch (e) { console.error(e); }
+    } catch {
+      toast.error('Failed to load quiz');
+    }
   };
 
-  const selectAnswer = (qIdx, aIdx) => setAnswers(prev => ({ ...prev, [qIdx]: aIdx }));
+  const selectAnswer = (qIdx, aIdx) => setAnswers((prev) => ({ ...prev, [qIdx]: aIdx }));
 
   const submitQuiz = () => {
     let s = 0;
-    questions.forEach((q, i) => { if (answers[i] === q.correctAnswerIndex) s++; });
+    questions.forEach((q, i) => {
+      if (answers[i] === q.correctAnswerIndex) s++;
+    });
     setScore(s);
     setSubmitted(true);
   };
@@ -37,88 +51,101 @@ export default function ResumeInterviewPage() {
   if (selectedQuiz && questions.length > 0) {
     const q = questions[currentQ];
     return (
-      <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
-        <BackButton to="/dashboard/resume-interview" label="Back to Quizzes" />
-        <div className="max-w-2xl mx-auto">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-lg font-bold">Quiz: {selectedQuiz}</h2>
-            <span className="text-xs text-gray-400">Q {currentQ + 1}/{questions.length}</span>
-          </div>
-          <div className="w-full h-1.5 bg-gray-200 rounded-full mb-6"><div className="h-full bg-primary-500 rounded-full transition-all" style={{ width: `${((currentQ + 1) / questions.length) * 100}%` }} /></div>
-          {!submitted ? (
-            <div className="bg-white rounded-2xl border p-6 shadow-sm">
-              <p className="text-sm font-semibold text-gray-900 mb-4">{q.question}</p>
-              <div className="space-y-2">
-                {(q.options || []).map((opt, i) => (
-                  <button key={i} onClick={() => selectAnswer(currentQ, i)}
-                    className={`w-full text-left p-3 rounded-xl text-sm border transition-all ${answers[currentQ] === i ? 'border-primary-500 bg-primary-50 text-primary-700 font-semibold' : 'border-gray-200 hover:border-gray-300 text-gray-600'}`}>
-                    {String.fromCharCode(65 + i)}. {opt}
-                  </button>
-                ))}
-              </div>
-              <div className="flex justify-between mt-6">
-                <button onClick={() => setCurrentQ(Math.max(0, currentQ - 1))} disabled={currentQ === 0} className="px-4 py-2 text-sm text-gray-500 disabled:opacity-30">Previous</button>
-                {currentQ < questions.length - 1 ? (
-                  <button onClick={() => setCurrentQ(currentQ + 1)} className="px-6 py-2 bg-primary-500 text-white text-sm font-semibold rounded-xl hover:bg-primary-600">Next</button>
-                ) : (
-                  <button onClick={submitQuiz} className="px-6 py-2 bg-green-500 text-white text-sm font-semibold rounded-xl hover:bg-green-600">Submit</button>
-                )}
-              </div>
-            </div>
-          ) : (
-            <div className="bg-white rounded-2xl border p-8 text-center shadow-sm">
-              <div className="text-5xl mb-4">{score >= questions.length * 0.8 ? '🎉' : score >= questions.length * 0.5 ? '👍' : '💪'}</div>
-              <h3 className="text-2xl font-bold text-gray-900 mb-2">{score}/{questions.length}</h3>
-              <p className="text-sm text-gray-500 mb-6">{score >= questions.length * 0.8 ? 'Excellent! You nailed it!' : score >= questions.length * 0.5 ? 'Good effort! Keep practicing.' : 'Keep learning and try again!'}</p>
-              <button onClick={() => { setSelectedQuiz(null); setQuestions([]); }} className="px-6 py-2 bg-primary-500 text-white text-sm font-semibold rounded-xl hover:bg-primary-600">Back to Quizzes</button>
-            </div>
-          )}
+      <div className="max-w-3xl mx-auto space-y-6">
+        <button
+          onClick={() => { setSelectedQuiz(null); setQuestions([]); }}
+          className="inline-flex items-center gap-2 text-sm font-semibold text-zinc-700 hover:text-zinc-900 px-3.5 py-2 rounded-xl bg-white hover:bg-zinc-50 border border-zinc-200 shadow-xs"
+        >
+          ← Back to Quizzes
+        </button>
+
+        <div className="flex items-center justify-between">
+          <h2 className="text-xl font-bold text-zinc-900">{selectedQuiz}</h2>
+          <span className="text-xs font-semibold text-zinc-500">Question {currentQ + 1} of {questions.length}</span>
         </div>
+
+        <div className="w-full h-2 bg-zinc-100 rounded-full overflow-hidden">
+          <div className="h-full bg-emerald-600 rounded-full transition-all" style={{ width: `${((currentQ + 1) / questions.length) * 100}%` }} />
+        </div>
+
+        {!submitted ? (
+          <div className="bg-white border border-zinc-200 rounded-2xl p-6 shadow-xs">
+            <p className="text-base font-semibold text-zinc-900 mb-5">{q.question}</p>
+            <div className="space-y-2.5">
+              {(q.options || []).map((opt, i) => (
+                <button key={i} onClick={() => selectAnswer(currentQ, i)}
+                  className={`w-full text-left p-3.5 rounded-xl text-sm border transition-all ${answers[currentQ] === i ? 'border-emerald-500 bg-emerald-50 text-emerald-900 font-semibold' : 'border-zinc-200 bg-white hover:bg-zinc-50 text-zinc-700'}`}>
+                  {String.fromCharCode(65 + i)}. {opt}
+                </button>
+              ))}
+            </div>
+            <div className="flex justify-between mt-6">
+              <button onClick={() => setCurrentQ(Math.max(0, currentQ - 1))} disabled={currentQ === 0}
+                className="px-4 py-2 text-sm text-zinc-500 hover:text-zinc-900 disabled:opacity-30">Previous</button>
+              {currentQ < questions.length - 1 ? (
+                <button onClick={() => setCurrentQ(currentQ + 1)} className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl">Next</button>
+              ) : (
+                <button onClick={submitQuiz} className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl">Submit</button>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="bg-white border border-zinc-200 rounded-2xl p-8 text-center shadow-xs">
+            <h3 className="text-3xl font-extrabold text-zinc-900 mb-2">{score} / {questions.length}</h3>
+            <p className="text-sm text-zinc-600 mb-6">
+              {score >= questions.length * 0.8 ? 'Strong performance!' : score >= questions.length * 0.5 ? 'Solid effort — keep practicing.' : 'Review the core concepts and try again.'}
+            </p>
+            <button onClick={() => { setSelectedQuiz(null); setQuestions([]); }}
+              className="px-6 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold rounded-xl">Back to Quizzes</button>
+          </div>
+        )}
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-gray-50 p-4 sm:p-6">
+    <div className="max-w-5xl mx-auto space-y-6">
       <BackButton to="/dashboard" label="Back to Dashboard" />
-      <h1 className="text-2xl font-bold mb-6">Resume & Interview Prep</h1>
+      <h1 className="text-2xl font-bold text-zinc-900">Resume &amp; Interview Prep</h1>
 
-      <div className="bg-white rounded-2xl border p-6 mb-6">
-        <h2 className="text-sm font-bold text-gray-400 uppercase mb-4">Interview Quizzes</h2>
-        {quizzes.length === 0 ? (
-          <p className="text-sm text-gray-400">No quizzes available yet.</p>
+      <div className="bg-white border border-zinc-200 rounded-2xl p-6 shadow-xs">
+        <h2 className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-4">Interview Quizzes</h2>
+        {loading ? (
+          <p className="text-sm text-zinc-500">Loading quizzes...</p>
+        ) : quizzes.length === 0 ? (
+          <p className="text-sm text-zinc-500">No quizzes available yet.</p>
         ) : (
           <div className="grid sm:grid-cols-2 gap-4">
-            {quizzes.map((q, i) => (
-              <div key={i} className="bg-gray-50 rounded-xl p-4 border hover:border-primary-300 transition-all cursor-pointer group" onClick={() => startQuiz(q.slug || q._id)}>
-                <h3 className="font-bold text-sm group-hover:text-primary-600 transition-colors">{q.title}</h3>
-                <p className="text-xs text-gray-500 mt-1">{q.description}</p>
+            {quizzes.map((q) => (
+              <button key={q._id || q.slug} type="button" onClick={() => startQuiz(q)}
+                className="text-left bg-zinc-50/70 hover:bg-white rounded-xl p-4 border border-zinc-200 hover:border-emerald-400 hover:shadow-sm transition-all group">
+                <h3 className="font-bold text-sm text-zinc-900 group-hover:text-emerald-700 transition-colors">{q.title}</h3>
+                <p className="text-xs text-zinc-600 mt-1">{q.description}</p>
                 <div className="flex items-center justify-between mt-3">
-                  <div className="flex gap-2 text-[10px] font-medium">
-                    <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded-full">{q.category}</span>
-                    <span className="bg-gray-100 text-gray-600 px-2 py-0.5 rounded-full">{q.difficulty}</span>
+                  <div className="flex gap-2 text-[11px] font-medium">
+                    <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-0.5 rounded-full">{q.category}</span>
+                    <span className="bg-zinc-100 text-zinc-700 border border-zinc-200 px-2.5 py-0.5 rounded-full capitalize">{q.difficulty}</span>
                   </div>
-                  <span className="text-[10px] text-primary-500 font-semibold opacity-0 group-hover:opacity-100 transition-opacity">Start →</span>
+                  <span className="text-xs text-emerald-700 font-semibold">Start →</span>
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         )}
       </div>
 
-      <div className="bg-white rounded-2xl border p-6">
-        <h2 className="text-sm font-bold text-gray-400 uppercase mb-4">Resume Tips</h2>
+      <div className="bg-white border border-zinc-200 rounded-2xl p-6 shadow-xs">
+        <h2 className="text-xs font-bold text-zinc-500 uppercase tracking-wider mb-4">Resume Guidelines</h2>
         <div className="grid sm:grid-cols-2 gap-3">
           {[
-            { tip: 'Keep it to 1 page', icon: '📄', desc: 'Recruiters spend 6 seconds scanning your resume.' },
-            { tip: 'Use action verbs', icon: '⚡', desc: 'Led, Built, Designed, Implemented — not "Responsible for".' },
-            { tip: 'Quantify achievements', icon: '📊', desc: '"Increased sales by 40%" is better than "Improved sales".' },
-            { tip: 'Tailor for each role', icon: '🎯', desc: 'Match keywords from the job description.' },
-            { tip: 'Proofread carefully', icon: '✅', desc: 'Typos = instant rejection. Read it backward.' },
+            { tip: 'Keep it concise (1 page)', desc: 'Highlight recent projects, skills, and measurable impact first.' },
+            { tip: 'Start bullets with action verbs', desc: 'Use Built, Designed, Implemented, Optimized instead of Responsible for.' },
+            { tip: 'Quantify outcomes', desc: 'Show numbers such as latency improved, users served, or score achieved.' },
+            { tip: 'Tailor to the role', desc: 'Mirror key tools and terminology from the job description.' },
           ].map((r, i) => (
-            <div key={i} className="flex items-start gap-3 p-3 bg-gray-50 rounded-xl">
-              <span className="text-lg mt-0.5">{r.icon}</span>
-              <div><p className="text-sm font-semibold text-gray-800">{r.tip}</p><p className="text-[11px] text-gray-500">{r.desc}</p></div>
+            <div key={i} className="p-4 bg-zinc-50 border border-zinc-200/80 rounded-xl">
+              <p className="text-sm font-semibold text-zinc-900">{r.tip}</p>
+              <p className="text-xs text-zinc-600 mt-1">{r.desc}</p>
             </div>
           ))}
         </div>

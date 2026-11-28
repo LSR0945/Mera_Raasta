@@ -1045,7 +1045,7 @@ export const updateRoadmap = async (req, res, next) => {
       });
 
       const completed = roadmap.nodes.filter(n => n.status === 'completed').length;
-      roadmap.overallProgress = Math.round((completed / roadmap.nodes.length) * 100);
+      roadmap.overallProgress = roadmap.nodes.length ? Math.round((completed / roadmap.nodes.length) * 100) : 0;
     }
 
     await roadmap.save();

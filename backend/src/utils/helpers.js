@@ -16,3 +16,5 @@ export const generateTokens = (userId) => {
 };
 
 export const verifyRefreshToken = (token) => jwt.verify(token, config.jwtRefreshSecret);
+
+export const escapeRegex = (str = '') => String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

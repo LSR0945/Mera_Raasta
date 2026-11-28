@@ -9,22 +9,22 @@
   }
   body {
     font-family: 'Inter', system-ui, -apple-system, sans-serif;
-    @apply text-gray-900 bg-white m-0;
+    @apply text-zinc-900 bg-white m-0;
   }
   ::selection {
-    @apply bg-blue-100 text-blue-900;
+    @apply bg-emerald-500/20 text-emerald-900;
   }
 }
 
 @layer utilities {
   .text-gradient {
-    @apply bg-clip-text text-transparent bg-gradient-to-r from-blue-600 via-indigo-600 to-violet-600;
+    @apply bg-clip-text text-transparent bg-gradient-to-r from-emerald-600 via-teal-600 to-amber-600;
   }
   .glass {
-    @apply bg-white/80 backdrop-blur-xl border border-white/30 shadow-lg;
+    @apply bg-white/90 backdrop-blur-xl border border-zinc-200/80 shadow-sm;
   }
   .card-hover {
-    @apply transition-all duration-300 hover:shadow-xl hover:-translate-y-1;
+    @apply transition-all duration-300 hover:shadow-lg hover:-translate-y-0.5;
   }
 }
 
@@ -33,9 +33,9 @@ html { scroll-behavior: smooth; }
 
 /* ═══ CUSTOM SCROLLBAR ═══ */
 ::-webkit-scrollbar { width: 6px; }
-::-webkit-scrollbar-track { @apply bg-gray-100; }
-::-webkit-scrollbar-thumb { @apply bg-gray-300 rounded-full; }
-::-webkit-scrollbar-thumb:hover { @apply bg-gray-400; }
+::-webkit-scrollbar-track { @apply bg-zinc-100; }
+::-webkit-scrollbar-thumb { @apply bg-zinc-300 rounded-full; }
+::-webkit-scrollbar-thumb:hover { @apply bg-zinc-400; }
 
 /* ═══ RIPPLE EFFECT ═══ */
 .ripple {
@@ -67,7 +67,7 @@ html { scroll-behavior: smooth; }
 
 /* ═══ GLOW ON CLICK ═══ */
 .glow-click:active {
-  box-shadow: 0 0 30px rgba(59, 130, 246, 0.5);
+  box-shadow: 0 0 24px rgba(16, 185, 129, 0.35);
   transition: box-shadow 0.1s;
 }
 
@@ -97,9 +97,9 @@ html { scroll-behavior: smooth; }
 
 /* ═══ PULSE RING ═══ */
 @keyframes pulseRing {
-  0% { box-shadow: 0 0 0 0 rgba(59,130,246,0.4); }
-  70% { box-shadow: 0 0 0 15px rgba(59,130,246,0); }
-  100% { box-shadow: 0 0 0 0 rgba(59,130,246,0); }
+  0% { box-shadow: 0 0 0 0 rgba(16,185,129,0.35); }
+  70% { box-shadow: 0 0 0 14px rgba(16,185,129,0); }
+  100% { box-shadow: 0 0 0 0 rgba(16,185,129,0); }
 }
 .pulse-ring { animation: pulseRing 2s infinite; }
 
@@ -127,7 +127,7 @@ html { scroll-behavior: smooth; }
   100% { background-position: 200% center; }
 }
 .text-shimmer {
-  background: linear-gradient(90deg, #2563eb 0%, #7c3aed 25%, #2563eb 50%, #7c3aed 75%, #2563eb 100%);
+  background: linear-gradient(90deg, #059669 0%, #0d9488 25%, #059669 50%, #d97706 75%, #059669 100%);
   background-size: 200% auto;
   -webkit-background-clip: text;
   background-clip: text;
@@ -152,7 +152,7 @@ html { scroll-behavior: smooth; }
   position: absolute;
   inset: -2px;
   border-radius: inherit;
-  background: linear-gradient(135deg, #3b82f6, #8b5cf6, #06b6d4);
+  background: linear-gradient(135deg, #10b981, #14b8a6, #f59e0b);
   z-index: -1;
   opacity: 0;
   transition: opacity 0.3s ease;

@@ -1,103 +1,75 @@
-import { useEffect, useRef, useState, useCallback } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useEffect, useState, useCallback } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { authAPI } from '../../api/auth';
 import Logo from '../../components/common/Logo';
 
-// Email verification page.
-// Case 1: Phone/Email link se khula -> /verify-email?token=xxxx (direct token verification)
-// Case 2: Laptop/Desktop par register kiya -> /verify-email?email=xxx&sent=1
-//         Yahan page live poll karta hai: jaise hi phone par user link click karega,
-//         ye screen automatically verify hokar dashboard open kar degi!
 export default function VerifyEmailPage() {
   const [params] = useSearchParams();
-  const token = params.get('token') || '';
   const initialEmail = params.get('email') || '';
-  const justSent = params.get('sent') === '1';
+  const initialOtp = params.get('otp') || '';
+  const sendError = params.get('error') === 'send';
+  const navigate = useNavigate();
 
-  const [status, setStatus] = useState(token ? 'verifying' : 'idle'); // idle | verifying | success | error
+  const [status, setStatus] = useState('idle'); // idle | success
   const [message, setMessage] = useState('');
   const [email, setEmail] = useState(initialEmail);
   const [sending, setSending] = useState(false);
   const [checking, setChecking] = useState(false);
-  const [otpInput, setOtpInput] = useState('');
-  const attempted = useRef(false);
+  const [otpInput, setOtpInput] = useState(initialOtp.replace(/\D/g, '').slice(0, 6));
 
-  // Success handler: token save karke dashboard redirect
   const handleSuccess = useCallback((tokenValue, msg) => {
     if (tokenValue) {
       localStorage.setItem('accessToken', tokenValue);
+      setStatus('success');
+      setMessage(msg || 'Email verified successfully! Opening your dashboard...');
+      toast.success('Email verified! Welcome to Raasta.');
+      setTimeout(() => {
+        window.location.href = '/dashboard';
+      }, 1400);
+      return;
     }
     setStatus('success');
-    setMessage(msg || 'Email verified successfully! Opening your dashboard...');
-    toast.success('Email verify ho gaya! Welcome to Mera Raasta.');
+    setMessage(msg || 'Email verified! Please sign in to continue.');
+    toast.success('Email verified! Please sign in.');
     setTimeout(() => {
-      window.location.href = '/dashboard';
-    }, 1800);
-  }, []);
+      navigate('/login', { replace: true });
+    }, 1500);
+  }, [navigate]);
 
-  // Case 1: Direct link click with ?token=...
   useEffect(() => {
-    if (!token || attempted.current) return;
-    attempted.current = true;
-    let alive = true;
-
-    (async () => {
-      try {
-        const { data } = await authAPI.verifyEmail(token);
-        if (!alive) return;
-        handleSuccess(data.data?.accessToken, data.message);
-      } catch (err) {
-        if (!alive) return;
-        setStatus('error');
-        setMessage(err.response?.data?.message || 'Verification link is invalid or expired.');
-      }
-    })();
-
-    return () => { alive = false; };
-  }, [token, handleSuccess]);
-
-  // Case 2: Phone Verification Auto-Detection (Polling)
-  // Laptop par user wait kar raha hai aur phone se link click karta hai
-  useEffect(() => {
-    if (token || !email || status === 'success') return;
-
+    if (!email || status === 'success') return;
     let isMounted = true;
     const interval = setInterval(async () => {
       try {
         const { data } = await authAPI.checkVerificationStatus(email.trim());
-        if (!isMounted) return;
-        if (data.data?.verified) {
+        if (isMounted && data.data?.verified) {
           clearInterval(interval);
-          handleSuccess(data.data.accessToken, 'Phone se email verify ho gaya! Dashboard khul raha hai...');
+          handleSuccess(null, 'Your email has been verified. Redirecting to login...');
         }
       } catch {
-        // Silently retry polling
+        // Ignore transient polling failures
       }
-    }, 2500);
+    }, 4000);
 
     return () => {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [token, email, status, handleSuccess]);
+  }, [email, status, handleSuccess]);
 
-  // Manual Check Now Button
   const handleManualCheck = async () => {
-    if (!email.trim()) return toast.error('Kripya registered email enter karein');
+    if (!email.trim()) return toast.error('Please enter your registered email address');
     setChecking(true);
     try {
       const { data } = await authAPI.checkVerificationStatus(email.trim());
       if (data.data?.verified) {
-        handleSuccess(data.data.accessToken, 'Phone se email verify ho chuka hai! Dashboard khul raha hai...');
+        handleSuccess(null, 'Your email is verified! Redirecting to login...');
       } else {
-        toast('Abhi phone par email link click nahi hua hai. Inbox ya Spam folder check karein.', {
-          icon: '📱',
-          duration: 3500,
-        });
+        toast('Not verified yet. Please enter the 6-digit OTP sent to your email.');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Status check nahi ho paya');
+      toast.error(err.response?.data?.message || 'Could not check verification status');
     } finally {
       setChecking(false);
     }
@@ -105,18 +77,19 @@ export default function VerifyEmailPage() {
 
   const handleOtpSubmit = async (e) => {
     e.preventDefault();
-    const cleanOtp = otpInput.replace(/\D/g, '').substring(0, 6);
-    if (cleanOtp.length !== 6) return toast.error('Kripya 6-digit OTP enter karein');
+    if (!email.trim()) return toast.error('Please enter your email address');
+    const cleanOtp = otpInput.replace(/\D/g, '').slice(0, 6);
+    if (cleanOtp.length !== 6) return toast.error('Please enter the 6-digit OTP');
     setSending(true);
     try {
-      const { data } = await authAPI.verifyEmail(email, cleanOtp);
+      const { data } = await authAPI.verifyEmail(email.trim(), cleanOtp);
       if (data.success) {
-        handleSuccess(data.data?.accessToken, data.message || 'OTP verify ho gaya!');
+        handleSuccess(data.data?.accessToken, data.message || 'Email verified!');
       } else {
-        toast.error(data.message || 'OTP verify nahi hua');
+        toast.error(data.message || 'Verification failed');
       }
     } catch (err) {
-      toast.error(err.response?.data?.message || 'OTP verify nahi ho paya');
+      toast.error(err.response?.data?.message || 'Invalid or expired OTP');
     } finally {
       setSending(false);
     }
@@ -124,205 +97,120 @@ export default function VerifyEmailPage() {
 
   const handleResend = async (e) => {
     e.preventDefault();
-    if (!email.trim()) return toast.error('Please enter your email');
+    if (!email.trim()) return toast.error('Please enter your email address');
     setSending(true);
     try {
       const { data } = await authAPI.resendVerification(email.trim());
-      if (data?.data?.verified && data?.data?.accessToken) {
-        handleSuccess(data.data.accessToken, data.message || 'Account verified!');
-        return;
-      }
-      toast.success(data.message || 'Verification link dobara bhej diya gaya hai.');
-      setStatus('idle');
-      setMessage('');
+      toast.success(data.message || 'A new 6-digit OTP has been sent to your email.');
     } catch (err) {
-      toast.error(err.response?.data?.message || 'Verification email nahi bheja ja saka.');
+      toast.error(err.response?.data?.message || 'Could not resend verification email.');
     } finally {
       setSending(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-8 bg-gradient-to-br from-gray-50 via-white to-blue-50/30">
-      <div className="w-full max-w-[480px]">
-        {/* Home + Logo */}
+    <div className="min-h-screen bg-zinc-50/60 text-zinc-900 flex items-center justify-center px-4 py-10">
+      <div className="w-full max-w-[460px]">
         <div className="flex items-center justify-between mb-6">
-          <Link to="/" className="inline-flex items-center gap-2 text-sm font-semibold text-gray-500 hover:text-gray-900 px-3 py-2 rounded-xl hover:bg-gray-100 transition-all">
+          <Link to="/" className="inline-flex items-center gap-2 text-sm font-medium text-zinc-600 hover:text-zinc-900 px-3 py-2 rounded-xl hover:bg-zinc-200/60 transition-all">
             <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" /></svg>
             Home
           </Link>
           <Logo size="small" />
         </div>
 
-        <div className="bg-white rounded-3xl shadow-xl border border-gray-100 p-7 sm:p-9 text-center">
-          {/* Verifying Spinner */}
-          {status === 'verifying' && (
+        <div className="bg-white border border-zinc-200 rounded-3xl shadow-sm p-7 sm:p-9 text-center">
+          {status === 'success' ? (
             <>
-              <div className="w-16 h-16 mx-auto mb-5 rounded-2xl bg-blue-50 flex items-center justify-center">
-                <svg className="animate-spin w-8 h-8 text-blue-600" fill="none" viewBox="0 0 24 24">
-                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                </svg>
-              </div>
-              <h1 className="text-2xl font-black text-gray-900 mb-2">Verifying your email</h1>
-              <p className="text-gray-500 text-sm">Please wait a moment...</p>
-            </>
-          )}
-
-          {/* Success State */}
-          {status === 'success' && (
-            <>
-              <div className="w-16 h-16 mx-auto mb-5 rounded-2xl bg-emerald-50 flex items-center justify-center animate-bounce">
-                <svg className="w-8 h-8 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
+              <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center">
+                <svg className="w-7 h-7 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
                 </svg>
               </div>
-              <h1 className="text-2xl font-black text-gray-900 mb-2">Email Verified! 🎉</h1>
-              <p className="text-gray-600 text-sm mb-6 font-medium">{message}</p>
+              <h1 className="text-2xl font-bold text-zinc-900 mb-2">Email Verified</h1>
+              <p className="text-zinc-500 text-sm mb-6">{message}</p>
               <button
-                onClick={() => { window.location.href = '/dashboard'; }}
-                className="inline-block w-full bg-gradient-to-r from-blue-600 to-indigo-600 text-white py-3.5 rounded-2xl font-bold text-sm hover:from-blue-700 hover:to-indigo-700 transition-all shadow-lg shadow-blue-500/25 cursor-pointer"
+                onClick={() => navigate('/login')}
+                className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-2xl font-bold text-sm transition-all shadow-sm"
               >
-                Go to Dashboard Now →
+                Continue
               </button>
             </>
-          )}
-
-          {/* Idle / Waiting for verification / Resend Form */}
-          {(status === 'error' || status === 'idle') && (
+          ) : (
             <>
-              <div className={`w-16 h-16 mx-auto mb-5 rounded-2xl flex items-center justify-center ${status === 'error' ? 'bg-red-50' : 'bg-blue-50'}`}>
-                <svg className={`w-8 h-8 ${status === 'error' ? 'text-red-500' : 'text-blue-600'}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+              <div className="w-14 h-14 mx-auto mb-5 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center">
+                <svg className="w-7 h-7 text-emerald-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
                   <path strokeLinecap="round" strokeLinejoin="round" d="M21.75 6.75v10.5a2.25 2.25 0 01-2.25 2.25h-15a2.25 2.25 0 01-2.25-2.25V6.75m19.5 0A2.25 2.25 0 0019.5 4.5h-15a2.25 2.25 0 00-2.25 2.25m19.5 0v.243a2.25 2.25 0 01-1.07 1.916l-7.5 4.615a2.25 2.25 0 01-2.36 0L3.32 8.91a2.25 2.25 0 01-1.07-1.916V6.75" />
                 </svg>
               </div>
 
-              <h1 className="text-2xl font-black text-gray-900 mb-2">
-                {status === 'error' ? 'Link Expired ya Invalid' : 'Verify your email'}
-              </h1>
-              <p className="text-gray-500 text-sm mb-5">
-                {status === 'error'
-                  ? message
-                  : 'Aapki email par verification link bhej diya gaya hai.'}
+              <h1 className="text-2xl font-bold text-zinc-900 mb-2">Verify your email</h1>
+              <p className="text-zinc-500 text-sm mb-6">
+                {sendError
+                  ? 'We could not deliver the verification code automatically. Click resend below to try again.'
+                  : 'Enter the 6-digit verification code sent to your email address.'}
               </p>
 
-              {/* ═══ MANUAL OTP ENTRY ═══ */}
-              {status === 'idle' && email && (
-                <div className="mb-5 bg-gradient-to-r from-orange-50/80 to-orange-100 border border-orange-200/60 rounded-2xl p-4 text-left shadow-sm">
-                  <div className="flex items-center gap-2.5 mb-2">
-                    <span className="relative flex h-3 w-3">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-orange-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-3 w-3 bg-orange-500"></span>
-                    </span>
-                    <span className="text-xs font-bold text-gray-900">OTP daalein</span>
-                  </div>
-                  <p className="text-xs text-gray-600 leading-relaxed mb-3">
-                    Gmail se aaya 6-digit OTP daalein check karein. Agar phone par link click nahi kiya to ye dalein.
-                  </p>
-                  <form onSubmit={handleOtpSubmit} className="space-y-3 text-left">
-                    <input
-                      type="text"
-                      value={otpInput}
-                      onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
-                      maxLength={6}
-                      required
-                      className="w-full px-4 py-3.5 border-2 border-orange-300 rounded-2xl text-sm focus:border-orange-500 focus:ring-0 outline-none bg-white transition-all placeholder:text-gray-400"
-                      placeholder="123456"
-                    />
-                    <button
-                      type="submit"
-                      disabled={sending}
-                      className="w-full bg-orange-600 hover:bg-orange-700 text-white py-3.5 rounded-2xl font-bold text-sm disabled:opacity-50 transition-all shadow-lg shadow-orange-500/25 hover:shadow-orange-500/40"
-                    >
-                      {sending ? 'Verifying...' : 'Verify OTP'}
-                    </button>
-                  </form>
-                  <p className="text-center text-xs text-gray-400 mt-2">
-                    OTP 10 minute tak valid rehta hai.
-                  </p>
+              <form onSubmit={handleOtpSubmit} className="space-y-4 text-left mb-5">
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1.5">Email Address</label>
+                  <input
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    placeholder="you@example.com"
+                    className="w-full px-4 py-3 rounded-2xl bg-white border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/15 outline-none"
+                  />
                 </div>
-              )}
-
-              {/* ═══ LIVE PHONE VERIFICATION LISTENER BOX ═══ */}
-              {status === 'idle' && email && (
-                <div className="mb-5 bg-gradient-to-r from-blue-50/80 to-indigo-50/80 border border-blue-200/60 rounded-2xl p-4 text-left shadow-sm">
-                  <div className="flex items-center gap-2.5 mb-2">
-                    <span className="relative flex h-3 w-3">
-                      <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-                      <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
-                    </span>
-                    <span className="text-xs font-bold text-gray-900">
-                      Phone se verify karne ka intezaar hai...
-                    </span>
-                  </div>
-                  <p className="text-xs text-gray-600 leading-relaxed mb-3">
-                    Apne phone me Gmail open karein aur <strong>Verify Email</strong> par click karein. Jaise hi aap phone par click karenge, <strong>ye screen automatically dashboard par chali jayegi!</strong>
-                  </p>
-                  <button
-                    type="button"
-                    onClick={handleManualCheck}
-                    disabled={checking}
-                    className="w-full py-2.5 px-3 rounded-xl bg-white border border-blue-300 hover:bg-blue-50 text-blue-700 text-xs font-bold transition-all flex items-center justify-center gap-2 shadow-sm cursor-pointer disabled:opacity-50"
-                  >
-                    {checking ? (
-                      <>
-                        <svg className="animate-spin w-3.5 h-3.5 text-blue-600" fill="none" viewBox="0 0 24 24">
-                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                        </svg>
-                        Checking status...
-                      </>
-                    ) : (
-                      <>
-                        <span>📱 Maine Phone Se Verify Kar Liya → Abhi Kholein</span>
-                      </>
-                    )}
-                  </button>
+                <div>
+                  <label className="block text-xs font-semibold text-zinc-500 uppercase tracking-wider mb-1.5">6-Digit OTP</label>
+                  <input
+                    type="text"
+                    value={otpInput}
+                    onChange={(e) => setOtpInput(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                    maxLength={6}
+                    required
+                    placeholder="000000"
+                    className="w-full px-4 py-3.5 rounded-2xl bg-white border border-zinc-200 text-center text-2xl font-mono tracking-[0.4em] text-zinc-900 placeholder:text-zinc-300 focus:border-emerald-500 outline-none"
+                  />
+                  <p className="text-xs text-zinc-400 mt-1.5">Code expires in 10 minutes.</p>
                 </div>
-              )}
-
-              {justSent && status === 'idle' && (
-                <div className="mb-5 text-left bg-emerald-50 border border-emerald-200/80 rounded-2xl px-4 py-3 flex items-start gap-2.5">
-                  <span className="text-emerald-600 text-base mt-0.5">📩</span>
-                  <p className="text-xs text-emerald-800 font-semibold leading-relaxed">
-                    Verification email bhej diya gaya hai. Kripya Inbox ke saath <strong>Spam / Promotions</strong> folder bhi check karein.
-                  </p>
-                </div>
-              )}
-
-              {/* Resend Section */}
-              <form onSubmit={handleResend} className="space-y-3.5 text-left pt-2 border-t border-gray-100">
-                <label className="block text-xs font-semibold text-gray-600">
-                  Email dobara bhejne ke liye:
-                </label>
-                <input
-                  type="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  required
-                  placeholder="you@example.com"
-                  className="w-full px-4 py-3 border-2 border-gray-200 rounded-2xl text-sm focus:border-blue-500 focus:ring-0 outline-none bg-white transition-all placeholder:text-gray-400"
-                />
                 <button
                   type="submit"
-                  disabled={sending}
-                  className="w-full bg-gray-900 hover:bg-black text-white py-3 rounded-2xl font-bold text-xs disabled:opacity-50 transition-all shadow-md cursor-pointer"
+                  disabled={sending || otpInput.length !== 6}
+                  className="w-full bg-emerald-600 hover:bg-emerald-700 text-white py-3.5 rounded-2xl font-bold text-sm disabled:opacity-50 transition-all shadow-sm"
                 >
-                  {sending ? 'Sending...' : 'Resend verification link'}
+                  {sending ? 'Verifying...' : 'Verify Email'}
                 </button>
               </form>
 
-              <p className="text-center text-sm text-gray-400 mt-6">
-                Already verified?{' '}
-                <Link to="/login" className="font-bold text-blue-600 hover:text-blue-700">Login</Link>
-              </p>
+              <div className="flex flex-col sm:flex-row gap-2.5 pt-4 border-t border-zinc-200">
+                <button
+                  type="button"
+                  onClick={handleResend}
+                  disabled={sending}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 text-xs font-semibold text-zinc-700 transition-all"
+                >
+                  Resend OTP
+                </button>
+                <button
+                  type="button"
+                  onClick={handleManualCheck}
+                  disabled={checking}
+                  className="flex-1 py-2.5 px-4 rounded-xl bg-zinc-100 hover:bg-zinc-200 border border-zinc-200 text-xs font-semibold text-zinc-700 transition-all"
+                >
+                  {checking ? 'Checking...' : 'Check Status'}
+                </button>
+              </div>
+
+              <div className="mt-6">
+                <Link to="/login" className="text-sm font-semibold text-emerald-600 hover:text-emerald-700">← Back to Login</Link>
+              </div>
             </>
           )}
         </div>
-
-        <p className="text-center text-xs text-gray-400 mt-5">
-          Link 24 ghante tak valid rehta hai. Dobara bhejne par purana link cancel ho jata hai.
-        </p>
       </div>
     </div>
   );

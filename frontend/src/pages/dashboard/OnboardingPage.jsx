@@ -20,28 +20,28 @@ function DarkDropdown({ label, value, options, placeholder, onSelect, searchPlac
 
   return (
     <div ref={ref} className="relative">
-      <label className="text-sm text-gray-400 mb-1 block">{label}</label>
+      <label className="text-sm text-zinc-600 font-semibold mb-1 block">{label}</label>
       <button type="button" onClick={() => setOpen(!open)}
-        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-left text-sm transition-all hover:border-blue-500/30 focus:border-blue-500/50 focus:outline-none">
-        <span className={value ? 'text-white' : 'text-gray-500'}>{value || placeholder}</span>
-        <span className="absolute right-4 top-[2.3rem] text-gray-400 text-xs">{open ? '▲' : '▼'}</span>
+        className="w-full bg-white border border-zinc-200 rounded-xl px-4 py-3 text-left text-sm transition-all hover:border-emerald-400 focus:border-emerald-500 focus:outline-none">
+        <span className={value ? 'text-zinc-900' : 'text-zinc-400'}>{value || placeholder}</span>
+        <span className="absolute right-4 top-[2.3rem] text-zinc-400 text-xs">{open ? '▲' : '▼'}</span>
       </button>
       {open && (
-        <div className="absolute z-50 w-full mt-1 bg-gray-900 border border-white/10 rounded-xl shadow-2xl shadow-black/50 max-h-72 overflow-hidden">
+        <div className="absolute z-50 w-full mt-1 bg-white border border-zinc-200 rounded-xl shadow-xl max-h-72 overflow-hidden">
           {options.length > 10 && (
-            <div className="p-2 border-b border-white/5">
+            <div className="p-2 border-b border-zinc-100">
               <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
                 placeholder={searchPlaceholder || 'Search...'} autoFocus
-                className="w-full bg-white/5 border border-white/5 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500/50" />
+                className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-emerald-500" />
             </div>
           )}
           <div className="max-h-60 overflow-y-auto custom-scrollbar">
             {filtered.length === 0 ? (
-              <div className="px-4 py-3 text-gray-500 text-sm">No results found</div>
+              <div className="px-4 py-3 text-zinc-500 text-sm">No results found</div>
             ) : filtered.map(opt => (
               <button key={opt} type="button"
                 onClick={() => { onSelect(opt); setOpen(false); setSearch(''); }}
-                className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${value === opt ? 'bg-blue-600 text-white' : 'text-gray-300 hover:bg-white/5 hover:text-white'}`}>
+                className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${value === opt ? 'bg-emerald-600 text-white' : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'}`}>
                 {opt}
               </button>
             ))}
@@ -52,7 +52,7 @@ function DarkDropdown({ label, value, options, placeholder, onSelect, searchPlac
   );
 }
 
-// ═══ Multi Select Dark Dropdown — Interests/Skills ke liye ═══
+// ═══ Multi Select Dropdown — Interests/Skills ke liye ═══
 function MultiSelectDropdown({ label, values, options, placeholder, onToggle, searchPlaceholder, pin = [], badges = {} }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -71,44 +71,44 @@ function MultiSelectDropdown({ label, values, options, placeholder, onToggle, se
 
   return (
     <div ref={ref} className="relative">
-      <label className="text-sm text-gray-400 mb-1 block">{label}</label>
+      <label className="text-sm text-zinc-600 font-semibold mb-1 block">{label}</label>
       <button type="button" onClick={() => setOpen(!open)}
-        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-left text-sm transition-all hover:border-blue-500/30 focus:border-blue-500/50 focus:outline-none">
-        <span className={values.length > 0 ? 'text-white' : 'text-gray-500'}>{displayText}</span>
-        <span className="absolute right-4 top-[2.3rem] text-gray-400 text-xs">{open ? '▲' : '▼'}</span>
+        className="w-full bg-white border border-zinc-200 rounded-xl px-4 py-3 text-left text-sm transition-all hover:border-emerald-400 focus:border-emerald-500 focus:outline-none">
+        <span className={values.length > 0 ? 'text-zinc-900' : 'text-zinc-400'}>{displayText}</span>
+        <span className="absolute right-4 top-[2.3rem] text-zinc-400 text-xs">{open ? '▲' : '▼'}</span>
       </button>
       {/* Selected tags */}
       {values.length > 0 && (
         <div className="flex flex-wrap gap-1 mt-2">
           {values.map(v => (
-            <span key={v} className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-500/20 border border-blue-500/30 rounded-lg text-[10px] text-blue-300">
+            <span key={v} className="inline-flex items-center gap-1 px-2.5 py-0.5 bg-emerald-50 border border-emerald-200 rounded-lg text-[11px] font-medium text-emerald-800">
               {v}
-              <button type="button" onClick={(e) => { e.stopPropagation(); onToggle(v); }} className="text-blue-400 hover:text-white">×</button>
+              <button type="button" onClick={(e) => { e.stopPropagation(); onToggle(v); }} className="text-emerald-700 hover:text-zinc-900">×</button>
             </span>
           ))}
         </div>
       )}
       {open && (
-        <div className="absolute z-50 w-full mt-1 bg-gray-900 border border-white/10 rounded-xl shadow-2xl shadow-black/50 max-h-80 overflow-hidden">
-          <div className="p-2 border-b border-white/5">
+        <div className="absolute z-50 w-full mt-1 bg-white border border-zinc-200 rounded-xl shadow-xl max-h-80 overflow-hidden">
+          <div className="p-2 border-b border-zinc-100">
             <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
               placeholder={searchPlaceholder || 'Search...'} autoFocus
-              className="w-full bg-white/5 border border-white/5 rounded-lg px-3 py-2 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500/50" />
+              className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-emerald-500" />
           </div>
           <div className="max-h-64 overflow-y-auto custom-scrollbar">
             {filtered.length === 0 ? (
-              <div className="px-4 py-3 text-gray-500 text-sm">No results found</div>
+              <div className="px-4 py-3 text-zinc-500 text-sm">No results found</div>
             ) : filtered.map(opt => {
               const isSelected = values.includes(opt);
               return (
                 <button key={opt} type="button" onClick={() => onToggle(opt)}
-                  className={`w-full text-left px-4 py-2 text-sm transition-colors flex items-center gap-2 ${isSelected ? 'bg-blue-600/20 text-blue-300' : 'text-gray-300 hover:bg-white/5 hover:text-white'}`}>
-                  <span className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 ${isSelected ? 'bg-blue-500 border-blue-500 text-white' : 'border-white/20'}`}>
+                  className={`w-full text-left px-4 py-2 text-sm transition-colors flex items-center gap-2 ${isSelected ? 'bg-emerald-50 text-emerald-800 font-semibold' : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'}`}>
+                  <span className={`w-4 h-4 rounded border flex items-center justify-center text-[10px] shrink-0 ${isSelected ? 'bg-emerald-600 border-emerald-600 text-white' : 'border-zinc-300'}`}>
                     {isSelected && '✓'}
                   </span>
                   {opt}
                   {badges[opt] && (
-                    <span className={`ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${badges[opt] === 'mandatory' ? 'bg-red-500/20 text-red-300 border border-red-500/30' : 'bg-amber-500/20 text-amber-300 border border-amber-500/30'}`}>
+                    <span className={`ml-auto text-[9px] font-bold px-1.5 py-0.5 rounded shrink-0 ${badges[opt] === 'mandatory' ? 'bg-red-50 text-red-700 border border-red-200' : 'bg-amber-50 text-amber-700 border border-amber-200'}`}>
                       {badges[opt] === 'mandatory' ? '🔒 Mandatory' : '⭐ Suggested'}
                     </span>
                   )}
@@ -302,41 +302,39 @@ export default function OnboardingPage() {
   const handleSubmit = async () => {
     setLoading(true);
     try {
-      await api.put('/profile', form);
       await api.post('/profile/complete-onboarding', form);
       toast.success('Onboarding complete!');
       navigate('/dashboard');
-    } catch (err) { toast.error('Failed to save'); }
+    } catch (err) { toast.error(err.response?.data?.message || 'Failed to save'); }
     finally { setLoading(false); }
   };
 
-  // Goals PEHLE (interest se pahle) — taki interest/skills goal ke hisaab se chune jayein
-  const stepLabels = ['Level', 'Location', 'Goals', 'Interests', 'Skills', 'Budget', 'Done'];
+  const stepLabels = ['Level', 'Location', 'Goals', 'Interests', 'Skills', 'Budget'];
 
   return (
     <div className="max-w-2xl mx-auto">
       {/* Back to dashboard — onboarding ke HAR step se wapas ja sako */}
       <div className="flex items-center justify-between mb-6 gap-3 flex-wrap">
         <button onClick={() => navigate('/dashboard')}
-          className="flex items-center gap-2 text-gray-300 hover:text-white text-sm font-bold bg-white/5 hover:bg-white/10 border border-white/10 px-4 py-2 rounded-xl transition-all">
+          className="flex items-center gap-2 text-zinc-700 hover:text-zinc-900 text-sm font-bold bg-white hover:bg-zinc-50 border border-zinc-200 px-4 py-2 rounded-xl shadow-xs transition-all">
           {'\u2190'} Back to Dashboard
         </button>
-        <span className="text-xs text-gray-500 font-semibold">Step {step + 1} of 6</span>
+        <span className="text-xs text-zinc-500 font-semibold">Step {step + 1} of 6</span>
       </div>
       <div className="flex gap-2 mb-8">
         {stepLabels.map((l, i) => (
-          <div key={i} className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${i <= step ? 'bg-blue-500' : 'bg-gray-700'}`} />
+          <div key={i} className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${i <= step ? 'bg-emerald-600' : 'bg-zinc-200'}`} />
         ))}
       </div>
 
       {/* Step 0: Education Level */}
       {step === 0 && (
         <div>
-          <h1 className="text-2xl font-bold mb-6 text-white">What's your education level?</h1>
+          <h1 className="text-2xl font-bold mb-6 text-zinc-900">What&apos;s your education level?</h1>
           <div className="grid grid-cols-2 gap-3">
             {['10th', '12th', 'undergraduate', 'postgraduate'].map((l) => (
               <button key={l} onClick={() => { setForm({ ...form, educationLevel: l }); setStep(1); }}
-                className={`p-4 rounded-xl border-2 text-left font-semibold capitalize transition-all ${form.educationLevel === l ? 'border-blue-500 bg-blue-500/10 text-white' : 'border-white/10 text-gray-300 hover:border-white/20 bg-white/5'}`}>
+                className={`p-4 rounded-xl border-2 text-left font-semibold capitalize transition-all ${form.educationLevel === l ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-zinc-200 text-zinc-700 hover:border-zinc-300 bg-white'}`}>
                 {l}
               </button>
             ))}
@@ -347,7 +345,7 @@ export default function OnboardingPage() {
       {/* Step 1: Location */}
       {step === 1 && (
         <div>
-          <h1 className="text-2xl font-bold mb-6 text-white">Where are you from?</h1>
+          <h1 className="text-2xl font-bold mb-6 text-zinc-900">Where are you from?</h1>
           <div className="space-y-4">
             <DarkDropdown label="State *" value={form.state} options={statesList} placeholder="Select State"
               searchPlaceholder="Search state..." onSelect={(val) => setForm({ ...form, state: val, district: '', city: '' })} />
@@ -361,31 +359,31 @@ export default function OnboardingPage() {
             )}
           </div>
           <div className="flex gap-3 mt-6">
-            <button onClick={() => setStep(0)} className="bg-white/5 text-gray-300 px-6 py-3 rounded-xl font-bold text-sm hover:bg-white/10 border border-white/10">← Back</button>
+            <button onClick={() => setStep(0)} className="bg-zinc-100 text-zinc-700 px-6 py-3 rounded-xl font-bold text-sm hover:bg-zinc-200 border border-zinc-200">← Back</button>
             <button onClick={() => setStep(2)} disabled={!form.state || !form.district || !form.city}
-              className="flex-1 bg-blue-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-blue-700 disabled:opacity-50">Next</button>
+              className="flex-1 bg-emerald-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-50">Next</button>
           </div>
         </div>
       )}
 
-      {/* Step 2: Career Goals — INTEREST SE PEHLE poochha jata hai */}
+      {/* Step 2: Career Goals */}
       {step === 2 && (
         <div>
-          <h1 className="text-2xl font-bold mb-2 text-white">What's your career goal?</h1>
-          <p className="text-xs text-gray-400 mb-4">Pehle batao banna kya hai — interests aur skills goal ke hisaab se chune jayenge</p>
+          <h1 className="text-2xl font-bold mb-2 text-zinc-900">What&apos;s your career goal?</h1>
+          <p className="text-xs text-zinc-500 mb-4">Tell us your target career first so we can suggest matching subjects and skills.</p>
           <div className="space-y-4">
             <div>
-              <label className="text-sm text-gray-400 mb-1 block">Dream Job / Career *</label>
+              <label className="text-sm text-zinc-600 font-semibold mb-1 block">Dream Job / Career *</label>
               <input type="text" value={form.careerGoals.dreamJob}
                 onChange={e => setForm({ ...form, careerGoals: { ...form.careerGoals, dreamJob: e.target.value } })}
                 placeholder="e.g. Doctor, Software Engineer, Chartered Accountant"
-                className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-blue-500/50" />
+                className="w-full bg-white border border-zinc-200 rounded-xl px-4 py-3 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-emerald-500" />
             </div>
           </div>
           <div className="flex gap-3 mt-6">
-            <button onClick={() => setStep(1)} className="bg-white/5 text-gray-300 px-6 py-3 rounded-xl font-bold text-sm hover:bg-white/10 border border-white/10">← Back</button>
+            <button onClick={() => setStep(1)} className="bg-zinc-100 text-zinc-700 px-6 py-3 rounded-xl font-bold text-sm hover:bg-zinc-200 border border-zinc-200">← Back</button>
             <button onClick={() => setStep(3)} disabled={!form.careerGoals.dreamJob.trim()}
-              className="flex-1 bg-blue-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-blue-700 disabled:opacity-50">Next</button>
+              className="flex-1 bg-emerald-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-50">Next</button>
           </div>
         </div>
       )}
@@ -393,33 +391,33 @@ export default function OnboardingPage() {
       {/* Step 3: Interests — Multi Select Dropdown */}
       {step === 3 && (
         <div>
-          <h1 className="text-2xl font-bold mb-2 text-white">Select your interests</h1>
-          <p className="text-xs text-gray-400 mb-4">Apne goal se match karte hue interests chuno — CBSE, UGC, AICTE streams</p>
+          <h1 className="text-2xl font-bold mb-2 text-zinc-900">Select your interests</h1>
+          <p className="text-xs text-zinc-500 mb-4">Choose subjects aligned with your goal across CBSE, UGC, and AICTE streams.</p>
 
-          {/* Goal ke hisaab se subject guide — backend rules + live data.gov.in AISHE govt data */}
+          {/* Goal subject guide */}
           {goalGuide?.matched && (
-            <div className="mb-4 rounded-xl border border-blue-500/30 bg-blue-500/10 p-4 space-y-1.5">
-              <p className="text-sm font-bold text-blue-300">🎯 Goal: {form.careerGoals.dreamJob}</p>
+            <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-4 space-y-1.5">
+              <p className="text-sm font-bold text-emerald-800">Goal: {form.careerGoals.dreamJob}</p>
               {goalGuide.guide.mandatory.length > 0 ? (
-                <p className="text-xs text-gray-200">
-                  <span className="font-bold text-red-300">🔒 Mandatory subjects:</span> {goalGuide.guide.mandatory.join(', ')}
-                  <span className="text-gray-400"> — ye automatically select ho gaye hain, hatana mat</span>
+                <p className="text-xs text-zinc-800">
+                  <span className="font-bold text-red-700">Mandatory subjects:</span> {goalGuide.guide.mandatory.join(', ')}
+                  <span className="text-zinc-600"> — auto-selected for this career path</span>
                 </p>
               ) : (
-                <p className="text-xs text-gray-200">
-                  <span className="font-bold text-amber-300">ℹ️ Is goal ke liye koi subject mandatory nahi</span>
-                  <span className="text-gray-400"> — koi bhi stream chalega, jo pasand ho wo chuno</span>
+                <p className="text-xs text-zinc-800">
+                  <span className="font-bold text-amber-700">No mandatory subjects:</span>
+                  <span className="text-zinc-600"> Any stream is eligible — choose what interests you</span>
                 </p>
               )}
               {goalGuide.guide.suggested.filter(s => GOVT_INTERESTS.includes(s)).length > 0 && (
-                <p className="text-xs text-gray-400">
+                <p className="text-xs text-zinc-600">
                   💡 Suggested: {goalGuide.guide.suggested.filter(s => GOVT_INTERESTS.includes(s)).join(', ')}
                 </p>
               )}
-              <p className="text-[11px] text-gray-500">{goalGuide.guide.note}</p>
+              <p className="text-[11px] text-zinc-500">{goalGuide.guide.note}</p>
               {goalGuide.govt?.summary && (
-                <p className="text-[11px] text-emerald-300/90">
-                  🏛️ {goalGuide.govt.summary} <span className="text-gray-500">(Source: {goalGuide.govt.source})</span>
+                <p className="text-[11px] text-emerald-700">
+                  🏛️ {goalGuide.govt.summary} <span className="text-zinc-500">(Source: {goalGuide.govt.source})</span>
                 </p>
               )}
             </div>
@@ -434,9 +432,9 @@ export default function OnboardingPage() {
               ...Object.fromEntries(goalGuide.guide.mandatory.filter(m => GOVT_INTERESTS.includes(m)).map(m => [m, 'mandatory'])),
             } : {}} />
           <div className="flex gap-3 mt-6">
-            <button onClick={() => setStep(2)} className="bg-white/5 text-gray-300 px-6 py-3 rounded-xl font-bold text-sm hover:bg-white/10 border border-white/10">← Back</button>
+            <button onClick={() => setStep(2)} className="bg-zinc-100 text-zinc-700 px-6 py-3 rounded-xl font-bold text-sm hover:bg-zinc-200 border border-zinc-200">← Back</button>
             <button onClick={() => setStep(4)} disabled={form.interests.length === 0}
-              className="flex-1 bg-blue-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-blue-700 disabled:opacity-50">Next</button>
+              className="flex-1 bg-emerald-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-50">Next</button>
           </div>
         </div>
       )}
@@ -444,15 +442,15 @@ export default function OnboardingPage() {
       {/* Step 4: Skills — Multi Select Dropdown */}
       {step === 4 && (
         <div>
-          <h1 className="text-2xl font-bold mb-2 text-white">Select your skills</h1>
-          <p className="text-xs text-gray-400 mb-4">NSQF (National Skills Qualifications Framework) aligned skills</p>
+          <h1 className="text-2xl font-bold mb-2 text-zinc-900">Select your skills</h1>
+          <p className="text-xs text-zinc-500 mb-4">NSQF (National Skills Qualifications Framework) aligned skills</p>
           <MultiSelectDropdown label="Skills *" values={form.skills} options={GOVT_SKILLS}
             placeholder="Click to select skills..." searchPlaceholder="Search skills..."
             onToggle={(item) => toggleItem('skills', item)} />
           <div className="flex gap-3 mt-6">
-            <button onClick={() => setStep(3)} className="bg-white/5 text-gray-300 px-6 py-3 rounded-xl font-bold text-sm hover:bg-white/10 border border-white/10">← Back</button>
+            <button onClick={() => setStep(3)} className="bg-zinc-100 text-zinc-700 px-6 py-3 rounded-xl font-bold text-sm hover:bg-zinc-200 border border-zinc-200">← Back</button>
             <button onClick={() => setStep(5)} disabled={form.skills.length === 0}
-              className="flex-1 bg-blue-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-blue-700 disabled:opacity-50">Next</button>
+              className="flex-1 bg-emerald-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-50">Next</button>
           </div>
         </div>
       )}
@@ -460,19 +458,19 @@ export default function OnboardingPage() {
       {/* Step 5: Budget */}
       {step === 5 && (
         <div>
-          <h1 className="text-2xl font-bold mb-6 text-white">Education budget</h1>
+          <h1 className="text-2xl font-bold mb-6 text-zinc-900">Education budget</h1>
           <div className="grid grid-cols-2 gap-3">
             {['low', 'medium', 'high', 'very_high'].map((b) => (
               <button key={b} onClick={() => setForm({ ...form, budget: b })}
-                className={`p-4 rounded-xl border-2 text-left font-semibold capitalize transition-all ${form.budget === b ? 'border-blue-500 bg-blue-500/10 text-white' : 'border-white/10 text-gray-300 bg-white/5'}`}>
+                className={`p-4 rounded-xl border-2 text-left font-semibold capitalize transition-all ${form.budget === b ? 'border-emerald-600 bg-emerald-50 text-emerald-900' : 'border-zinc-200 text-zinc-700 bg-white hover:border-zinc-300'}`}>
                 {b.replace('_', ' ')}
               </button>
             ))}
           </div>
           <div className="flex gap-3 mt-6">
-            <button onClick={() => setStep(4)} className="bg-white/5 text-gray-300 px-6 py-3 rounded-xl font-bold text-sm hover:bg-white/10 border border-white/10">← Back</button>
+            <button onClick={() => setStep(4)} className="bg-zinc-100 text-zinc-700 px-6 py-3 rounded-xl font-bold text-sm hover:bg-zinc-200 border border-zinc-200">← Back</button>
             <button onClick={handleSubmit} disabled={loading}
-              className="flex-1 bg-blue-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-blue-700 disabled:opacity-50">
+              className="flex-1 bg-emerald-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-50">
               {loading ? 'Saving...' : 'Complete Onboarding'}
             </button>
           </div>
@@ -482,8 +480,8 @@ export default function OnboardingPage() {
       <style>{`
         .custom-scrollbar::-webkit-scrollbar { width: 6px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
-        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 3px; }
-        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,0.2); }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.12); border-radius: 3px; }
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.22); }
       `}</style>
     </div>
   );

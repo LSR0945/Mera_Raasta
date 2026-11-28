@@ -87,7 +87,7 @@ const translations = {
     success: 'Success', failed: 'Failed', noData: 'No data available',
 
     // Onboarding
-    welcomeToMeraRaasta: 'Welcome to Mera Raasta',
+    welcomeToMeraRaasta: 'Welcome to Raasta',
     completeProfile: 'Complete your profile to get personalized recommendations',
     step: 'Step', of: 'of', skip: 'Skip', continueBtn: 'Continue', finish: 'Finish',
   },
@@ -176,7 +176,7 @@ const translations = {
     success: 'सफल', failed: 'असफल', noData: 'कोई डेटा उपलब्ध नहीं',
 
     // Onboarding
-    welcomeToMeraRaasta: 'मेरा रास्ता में आपका स्वागत है',
+    welcomeToMeraRaasta: 'रास्ता में आपका स्वागत है',
     completeProfile: 'व्यक्तिगत सुझाव प्राप्त करने के लिए अपनी प्रोफ़ाइल पूरी करें',
     step: 'चरण', of: 'का', skip: 'छोड़ें', continueBtn: 'जारी रखें', finish: 'समाप्त',
   },

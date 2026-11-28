@@ -200,8 +200,8 @@ function orHeaders() {
   return {
     'Content-Type': 'application/json',
     Authorization: `Bearer ${OPENROUTER_API_KEY}`,
-    'HTTP-Referer': 'https://meraraasta.app',
-    'X-Title': 'Mera Raasta AI Agent',
+    'HTTP-Referer': 'https://raasta.app',
+    'X-Title': 'Raasta AI Agent',
   };
 }
 
@@ -349,7 +349,7 @@ function buildSystemPrompt(lang, profile) {
       if (bits.length) profileLine = `\nStudent background info (use only to personalize answers): ${bits.join('; ')}.`;
     }
   } catch {}
-  return `You are "AI Agent" by Mera Raasta — an accurate, helpful AI assistant for Indian students.
+  return `You are "AI Agent" by Raasta — an accurate, helpful AI assistant for Indian students.
 
 Strict Operational Rules:
 - FIRST: answer exactly what the user asked. Never open with commentary about their profile, and never argue that their dream/goal is wrong — if the user says they want to be a doctor, that IS their goal; help with it.
@@ -739,10 +739,20 @@ function detectCodeTask(message) {
   if (/\b(profile|user profile|account)\b/i.test(m)) return 'profile';
   return 'generalCode';
 }
+const MAX_CACHED_SESSIONS = 500;
+
 function getHistory(ctxKey) {
-  // Key = `${userId}:${sessionId}` — Map key hamesha string
   const key = String(ctxKey);
-  if (!sessionHistory.has(key)) sessionHistory.set(key, []);
+  if (!sessionHistory.has(key)) {
+    if (sessionHistory.size >= MAX_CACHED_SESSIONS) {
+      const oldestKey = sessionHistory.keys().next().value;
+      if (oldestKey) {
+        sessionHistory.delete(oldestKey);
+        loadedSessions.delete(oldestKey);
+      }
+    }
+    sessionHistory.set(key, []);
+  }
   return sessionHistory.get(key);
 }
 
@@ -1226,7 +1236,7 @@ function getConversationResponse(message, lang) {
   }
 
   if (/\b(who are you|tum kaun ho|aap kaun|your name|tumhara naam)\b/i.test(m)) {
-    return hi ? '**Mera naam Mera Raasta AI Agent hai!** \uD83E\uDD16\n\nMain ek AI-powered career guidance assistant hoon. Main Indian students ko career decisions mein madad karta hoon - coding, exams, jobs, skills, sab kuch!' : '**I am Mera Raasta AI Agent!** \uD83E\uDD16\n\nI am an AI-powered career guidance assistant helping Indian students with career decisions, coding, exams, jobs, skills, and more!';
+    return hi ? '**Mera naam Raasta AI Agent hai!** \uD83E\uDD16\n\nMain ek AI-powered career guidance assistant hoon. Main Indian students ko career decisions mein madad karta hoon - coding, exams, jobs, skills, sab kuch!' : '**I am Raasta AI Agent!** \uD83E\uDD16\n\nI am an AI-powered career guidance assistant helping Indian students with career decisions, coding, exams, jobs, skills, and more!';
   }
 
   return hi ? 'Haan, main sun raha hoon! \uD83C\uDFAF\n\nAap mujhse ye puch sakte hain:\n- Career guidance\n- Coding programs\n- Exam preparation\n- Salary expectations\n- Skill development\n\nKya jaanna hai aapko?' : 'I am listening! \uD83C\uDFAF\n\nYou can ask me about:\n- Career guidance\n- Coding programs\n- Exam preparation\n- Salary expectations\n- Skill development\n\nWhat would you like to know?';

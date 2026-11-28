@@ -37,15 +37,15 @@ export default function Captcha({ onVerify }) {
     const ctx = canvas.getContext('2d');
     const w = canvas.width, h = canvas.height;
 
-    ctx.fillStyle = '#0f0f1a';
+    ctx.fillStyle = '#f4f4f5';
     ctx.fillRect(0, 0, w, h);
 
     for (let i = 0; i < 60; i++) {
-      ctx.fillStyle = `rgba(${99 + Math.random()*40},${102 + Math.random()*40},${241 + Math.random()*14},${Math.random()*0.2})`;
+      ctx.fillStyle = `rgba(${5 + Math.random()*20},${140 + Math.random()*40},${100 + Math.random()*30},${Math.random()*0.15})`;
       ctx.fillRect(Math.random()*w, Math.random()*h, Math.random()*18+2, Math.random()*3+1);
     }
     for (let i = 0; i < 6; i++) {
-      ctx.strokeStyle = `rgba(${99+Math.random()*60},${102+Math.random()*60},${241+Math.random()*14},${Math.random()*0.3+0.1})`;
+      ctx.strokeStyle = `rgba(${180 + Math.random()*40},${110 + Math.random()*30},10,${Math.random()*0.25+0.12})`;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
       ctx.moveTo(Math.random()*w, Math.random()*h);
@@ -53,14 +53,14 @@ export default function Captcha({ onVerify }) {
       ctx.stroke();
     }
     for (let i = 0; i < 100; i++) {
-      ctx.fillStyle = `rgba(99,102,241,${Math.random()*0.2})`;
+      ctx.fillStyle = `rgba(5,150,105,${Math.random()*0.18})`;
       ctx.beginPath();
       ctx.arc(Math.random()*w, Math.random()*h, Math.random()*1.5, 0, Math.PI*2);
       ctx.fill();
     }
 
     const text = `${num1} ${op} ${num2}`;
-    const colors = ['#818cf8', '#a78bfa', '#93c5fd', '#8b5cf6', '#c4b5fd'];
+    const colors = ['#047857', '#0f766e', '#b45309', '#065f46', '#18181b'];
     ctx.font = 'bold 26px "SF Mono", "Cascadia Code", "Fira Code", monospace';
     ctx.textBaseline = 'middle';
     ctx.textAlign = 'center';
@@ -77,8 +77,8 @@ export default function Captcha({ onVerify }) {
     }
 
     ctx.font = 'bold 18px monospace';
-    ctx.fillStyle = '#6366f1';
-    ctx.globalAlpha = 0.6;
+    ctx.fillStyle = '#059669';
+    ctx.globalAlpha = 0.7;
     ctx.fillText('=', w - 30, h/2);
     ctx.globalAlpha = 1;
   }, [num1, num2, op]);
@@ -100,14 +100,14 @@ export default function Captcha({ onVerify }) {
 
   return (
     <div className="space-y-3">
-      <label className="block text-[11px] font-bold text-white/30 uppercase tracking-wider">Verification</label>
+      <label className="block text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Verification</label>
 
-      <div className={`flex items-center gap-3 p-2 bg-white/[0.03] backdrop-blur-sm rounded-2xl border transition-all duration-300 ${verified ? 'border-emerald-500/30 shadow-lg shadow-emerald-500/10' : 'border-white/[0.06] hover:border-white/[0.12]'}`}
+      <div className={`flex items-center gap-3 p-2 bg-white rounded-2xl border transition-all duration-300 ${verified ? 'border-emerald-300 shadow-sm' : 'border-zinc-200 hover:border-zinc-300'}`}
         style={shake ? { animation: 'captchaShake 0.4s ease' } : verified ? { animation: 'captchaSuccess 0.3s ease, successPulse 0.8s ease' } : {}}>
-        <canvas ref={canvasRef} width={180} height={60} className="rounded-xl flex-shrink-0" />
+        <canvas ref={canvasRef} width={180} height={60} className="rounded-xl flex-shrink-0 border border-zinc-200/70" />
         <button type="button" onClick={generate}
-          className="w-10 h-10 rounded-xl bg-white/[0.04] hover:bg-white/[0.08] flex items-center justify-center transition-all duration-300 shrink-0 group hover:rotate-180" title="New captcha">
-          <svg className="w-4 h-4 text-white/30 group-hover:text-indigo-400 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+          className="w-10 h-10 rounded-xl bg-zinc-100 hover:bg-zinc-200 flex items-center justify-center transition-all duration-300 shrink-0 group hover:rotate-180" title="New captcha">
+          <svg className="w-4 h-4 text-zinc-500 group-hover:text-emerald-600 transition-colors" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
             <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
           </svg>
         </button>
@@ -122,15 +122,15 @@ export default function Captcha({ onVerify }) {
           onChange={(e) => { setAnswer(e.target.value.replace(/[^0-9\-]/g, '')); setError(''); }}
           placeholder="Type answer..."
           disabled={verified}
-          className={`w-full px-4 py-3 border rounded-2xl text-sm text-white font-mono font-bold outline-none transition-all duration-300 placeholder:text-white/20 ${
-            verified ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-400' :
-            error ? 'border-red-500/40 bg-red-500/10 focus:border-red-500/60' :
-            'border-white/[0.08] bg-white/[0.03] focus:border-blue-500/50 focus:bg-white/[0.05] hover:border-white/[0.12]'
+          className={`w-full px-4 py-3 border rounded-2xl text-sm font-mono font-bold outline-none transition-all duration-300 placeholder:text-zinc-400 ${
+            verified ? 'border-emerald-300 bg-emerald-50 text-emerald-700' :
+            error ? 'border-red-300 bg-red-50 text-red-700 focus:border-red-500' :
+            'border-zinc-200 bg-white text-zinc-900 focus:border-emerald-500 hover:border-zinc-300'
           }`}
         />
         {verified && (
           <div className="absolute right-3 top-1/2 -translate-y-1/2">
-            <div className="w-8 h-8 rounded-full bg-emerald-500 flex items-center justify-center" style={{ animation: 'successPulse 0.8s ease' }}>
+            <div className="w-8 h-8 rounded-full bg-emerald-600 flex items-center justify-center" style={{ animation: 'successPulse 0.8s ease' }}>
               <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={3}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg>
             </div>
           </div>
@@ -138,9 +138,9 @@ export default function Captcha({ onVerify }) {
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 px-3 py-2 bg-red-500/10 rounded-xl border border-red-500/20" style={{ animation: 'captchaShake 0.4s ease' }}>
-          <svg className="w-4 h-4 text-red-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
-          <p className="text-xs text-red-400 font-semibold">{error}</p>
+        <div className="flex items-center gap-2 px-3 py-2 bg-red-50 rounded-xl border border-red-200" style={{ animation: 'captchaShake 0.4s ease' }}>
+          <svg className="w-4 h-4 text-red-600 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" /></svg>
+          <p className="text-xs text-red-600 font-semibold">{error}</p>
         </div>
       )}
 

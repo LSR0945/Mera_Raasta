@@ -16,7 +16,7 @@ function PhotoUpload({ currentAvatar, onUpload, role }) {
   const [dragActive, setDragActive] = useState(false);
   const [uploading, setUploading] = useState(false);
   const inputRef = useRef(null);
-  const GRADIENT = { student: 'from-blue-500 to-indigo-600', parent: 'from-emerald-500 to-teal-600', mentor: 'from-violet-500 to-purple-600' };
+  const GRADIENT = { student: 'from-emerald-500 to-teal-600', parent: 'from-amber-500 to-orange-600', mentor: 'from-teal-500 to-emerald-600' };
 
   const compressImage = (file) => new Promise((resolve, reject) => {
     const img = new Image();
@@ -50,30 +50,30 @@ function PhotoUpload({ currentAvatar, onUpload, role }) {
       <div onDragOver={(e) => { e.preventDefault(); setDragActive(true); }} onDragLeave={() => setDragActive(false)}
         onDrop={(e) => { e.preventDefault(); setDragActive(false); e.dataTransfer.files?.[0] && processFile(e.dataTransfer.files[0]); }}
         onClick={() => inputRef.current?.click()}
-        className={`relative group cursor-pointer w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden border-4 transition-all duration-300 ${dragActive ? 'border-blue-500 scale-105 shadow-xl shadow-blue-500/25' : 'border-white/20 shadow-xl hover:shadow-2xl hover:scale-105'}`}>
+        className={`relative group cursor-pointer w-28 h-28 sm:w-32 sm:h-32 rounded-3xl overflow-hidden border-4 transition-all duration-300 ${dragActive ? 'border-emerald-500 scale-105 shadow-lg' : 'border-white shadow-md hover:shadow-lg hover:scale-105'}`}>
         {preview ? <img src={preview} alt="Profile" className="w-full h-full object-cover" /> : (
           <div className={`w-full h-full bg-gradient-to-br ${GRADIENT[role] || GRADIENT.student} flex items-center justify-center`}>
-            <svg className="w-12 h-12 text-white/50" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" /></svg>
+            <svg className="w-12 h-12 text-white/70" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}><path strokeLinecap="round" strokeLinejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z" /></svg>
           </div>
         )}
-        <div className="absolute inset-0 bg-black/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+        <div className="absolute inset-0 bg-zinc-900/50 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
           {uploading ? <div className="w-8 h-8 border-2 border-white border-t-transparent rounded-full animate-spin" /> : (
             <span className="text-xs font-bold text-white">Change Photo</span>
           )}
         </div>
         <input ref={inputRef} type="file" accept="image/*" onChange={(e) => e.target.files?.[0] && processFile(e.target.files[0])} className="hidden" />
       </div>
-      <p className="text-[11px] text-white/40 mt-2">Click or drag to upload</p>
+      <p className="text-[11px] text-zinc-500 mt-2">Click or drag to upload</p>
     </div>
   );
 }
 
 function SectionCard({ title, icon, children, className = '' }) {
   return (
-    <div className={`bg-white rounded-3xl border border-gray-100 overflow-hidden ${className}`}>
-      <div className="px-6 py-4 border-b border-gray-50 flex items-center gap-3">
+    <div className={`bg-white rounded-3xl border border-zinc-200 shadow-xs overflow-hidden ${className}`}>
+      <div className="px-6 py-4 border-b border-zinc-100 flex items-center gap-3">
         <span className="text-xl">{icon}</span>
-        <h3 className="text-base font-extrabold text-gray-900">{title}</h3>
+        <h3 className="text-base font-extrabold text-zinc-900">{title}</h3>
       </div>
       <div className="p-6">{children}</div>
     </div>
@@ -83,7 +83,7 @@ function SectionCard({ title, icon, children, className = '' }) {
 function Field({ label, children, className = '' }) {
   return (
     <div className={className}>
-      <label className="block text-xs font-bold text-gray-500 mb-1.5 uppercase tracking-wider">{label}</label>
+      <label className="block text-xs font-bold text-zinc-500 mb-1.5 uppercase tracking-wider">{label}</label>
       {children}
     </div>
   );
@@ -91,13 +91,13 @@ function Field({ label, children, className = '' }) {
 
 function Input({ value, onChange, placeholder, type = 'text', disabled = false, ...props }) {
   return <input type={type} value={value} onChange={onChange} placeholder={placeholder} disabled={disabled}
-    className="w-full px-4 py-3 border-2 border-gray-200 rounded-2xl text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:ring-0 outline-none transition-all disabled:bg-gray-50 disabled:text-gray-500 disabled:cursor-not-allowed" {...props} />;
+    className="w-full px-4 py-3 border border-zinc-200 bg-zinc-50/70 focus:bg-white rounded-2xl text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:ring-0 outline-none transition-all disabled:bg-zinc-100 disabled:text-zinc-500 disabled:cursor-not-allowed" {...props} />;
 }
 
 function Select({ value, onChange, options, placeholder }) {
   return (
     <select value={value} onChange={onChange}
-      className="w-full px-4 py-3 border-2 border-gray-200 rounded-2xl text-sm font-medium text-gray-900 focus:border-blue-500 focus:ring-0 outline-none transition-all bg-white appearance-none">
+      className="w-full px-4 py-3 border border-zinc-200 rounded-2xl text-sm font-medium text-zinc-900 focus:border-emerald-500 focus:ring-0 outline-none transition-all bg-white appearance-none">
       {placeholder && <option value="">{placeholder}</option>}
       {options.map(o => <option key={typeof o === 'string' ? o : o.value} value={typeof o === 'string' ? o : o.value}>{typeof o === 'string' ? o : o.label}</option>)}
     </select>
@@ -106,7 +106,7 @@ function Select({ value, onChange, options, placeholder }) {
 
 function TextArea({ value, onChange, placeholder, rows = 3 }) {
   return <textarea value={value} onChange={onChange} placeholder={placeholder} rows={rows}
-    className="w-full px-4 py-3 border-2 border-gray-200 rounded-2xl text-sm font-medium text-gray-900 placeholder:text-gray-400 focus:border-blue-500 focus:ring-0 outline-none resize-none transition-all" />;
+    className="w-full px-4 py-3 border border-zinc-200 bg-zinc-50/70 focus:bg-white rounded-2xl text-sm font-medium text-zinc-900 placeholder:text-zinc-400 focus:border-emerald-500 focus:ring-0 outline-none resize-none transition-all" />;
 }
 
 function ChipSelect({ options, selected, onToggle, multi = true }) {
@@ -125,7 +125,7 @@ function ChipSelect({ options, selected, onToggle, multi = true }) {
         const active = multi ? selected.includes(val) : selected === val;
         return (
           <button key={val} type="button" onClick={() => toggle(val)}
-            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all border-2 ${active ? 'bg-blue-600 border-blue-600 text-white shadow-lg shadow-blue-500/25 scale-105' : 'bg-gray-50 border-gray-200 text-gray-600 hover:border-gray-300 hover:bg-gray-100'}`}>
+            className={`px-4 py-2 rounded-xl text-sm font-semibold transition-all border ${active ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs' : 'bg-zinc-50 border-zinc-200 text-zinc-700 hover:bg-zinc-100'}`}>
             {label}
           </button>
         );
@@ -257,13 +257,13 @@ export default function ProfilePage() {
     <div className="max-w-[1100px] mx-auto space-y-6">
       {/* Profile delete confirm */}
       {showDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-          <div className="bg-gray-900 border border-white/10 rounded-3xl p-8 max-w-md mx-4 text-center shadow-2xl">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-900/40 backdrop-blur-xs">
+          <div className="bg-white border border-zinc-200 rounded-3xl p-8 max-w-md mx-4 text-center shadow-2xl">
             <div className="text-5xl mb-4">{'\uD83D\uDDD1\uFE0F'}</div>
-            <h3 className="text-xl font-extrabold text-white mb-2">Delete Profile?</h3>
-            <p className="text-gray-400 text-sm mb-6">Your profile information (education, interests, skills, goals) will be permanently deleted. Your account will stay — you can fill a fresh profile via onboarding again. This cannot be undone.</p>
+            <h3 className="text-xl font-extrabold text-zinc-900 mb-2">Delete Profile?</h3>
+            <p className="text-zinc-600 text-sm mb-6">Your profile information (education, interests, skills, goals) will be permanently deleted. Your account will stay — you can fill a fresh profile via onboarding again. This cannot be undone.</p>
             <div className="flex gap-3">
-              <button onClick={() => setShowDelete(false)} className="flex-1 bg-white/5 text-gray-300 px-5 py-3 rounded-xl font-bold text-sm hover:bg-white/10 border border-white/10">Cancel</button>
+              <button onClick={() => setShowDelete(false)} className="flex-1 bg-zinc-100 text-zinc-700 px-5 py-3 rounded-xl font-bold text-sm hover:bg-zinc-200 border border-zinc-200">Cancel</button>
               <button onClick={handleDelete} className="flex-1 bg-red-600 text-white px-5 py-3 rounded-xl font-bold text-sm hover:bg-red-700">Yes, Delete</button>
             </div>
           </div>
@@ -272,48 +272,42 @@ export default function ProfilePage() {
       <BackButton to="/dashboard" label="Back to Dashboard" />
 
       {/* Header */}
-      <div className="relative bg-gradient-to-br from-gray-900 via-slate-800 to-gray-900 rounded-3xl p-6 sm:p-8 text-white overflow-hidden">
-        <div className="absolute inset-0 opacity-[0.07]">
-          <div className="absolute -top-20 -right-20 w-80 h-80 bg-white rounded-full blur-3xl" />
-          <div className="absolute -bottom-20 -left-20 w-60 h-60 bg-blue-400 rounded-full blur-3xl" />
-          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-96 h-96 bg-violet-400 rounded-full blur-[120px]" />
-        </div>
+      <div className="relative bg-gradient-to-br from-emerald-50 via-white to-amber-50/40 border border-emerald-200/80 rounded-3xl p-6 sm:p-8 text-zinc-900 overflow-hidden shadow-xs">
         <div className="relative z-10 flex flex-col sm:flex-row items-center gap-6 sm:gap-8">
           <PhotoUpload currentAvatar={user?.avatar} onUpload={handlePhotoUpload} role={user?.role || 'student'} />
           <div className="text-center sm:text-left flex-1">
-            <h1 className="text-2xl sm:text-3xl font-extrabold">{user?.name}</h1>
-            <p className="text-gray-400 text-sm mt-1">{user?.email}</p>
+            <h1 className="text-2xl sm:text-3xl font-extrabold text-zinc-900">{user?.name}</h1>
+            <p className="text-zinc-500 text-sm mt-1">{user?.email}</p>
             <div className="flex items-center gap-2 mt-3 justify-center sm:justify-start flex-wrap">
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-white/10 backdrop-blur-sm border border-white/10 capitalize">{user?.role}</span>
-              {profile?.onboardingCompleted && <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/20">✓ Complete</span>}
-              <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-500/20 text-blue-300 border border-blue-500/20">{completionPct()}% Filled</span>
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-white border border-zinc-200 text-zinc-700 capitalize">{user?.role}</span>
+              {profile?.onboardingCompleted && <span className="px-3 py-1 rounded-full text-xs font-bold bg-emerald-50 text-emerald-700 border border-emerald-200">✓ Complete</span>}
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-50 text-amber-700 border border-amber-200">{completionPct()}% Filled</span>
             </div>
-            {/* Edit + Delete options — profile yahin se edit ya delete kar sako */}
             <div className="flex items-center gap-2 mt-4 justify-center sm:justify-start flex-wrap">
               <button onClick={() => navigate('/dashboard/onboarding')}
-                className="bg-white/15 backdrop-blur-sm border border-white/20 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-white/25 transition-all">
-                {'\u270F\uFE0F'} Edit Profile
+                className="bg-white border border-zinc-200 text-zinc-800 px-4 py-2 rounded-xl text-sm font-bold hover:bg-zinc-50 transition-all shadow-xs">
+                Edit Onboarding
               </button>
               <button onClick={() => setShowDelete(true)}
-                className="bg-red-500/20 backdrop-blur-sm border border-red-400/30 text-red-300 px-4 py-2 rounded-xl text-sm font-bold hover:bg-red-500/30 transition-all">
-                {'\uD83D\uDDD1\uFE0F'} Delete Profile
+                className="bg-red-50 border border-red-200 text-red-700 px-4 py-2 rounded-xl text-sm font-bold hover:bg-red-100 transition-all">
+                Delete Profile
               </button>
             </div>
           </div>
         </div>
         {/* Progress bar */}
         <div className="relative z-10 mt-6">
-          <div className="h-2 bg-white/10 rounded-full overflow-hidden">
-            <div className="h-full bg-gradient-to-r from-blue-400 to-violet-400 rounded-full transition-all duration-700" style={{ width: `${completionPct()}%` }} />
+          <div className="h-2 bg-zinc-200/80 rounded-full overflow-hidden">
+            <div className="h-full bg-gradient-to-r from-emerald-600 to-amber-500 rounded-full transition-all duration-700" style={{ width: `${completionPct()}%` }} />
           </div>
         </div>
       </div>
 
       {/* Tabs */}
-      <div className="flex gap-1 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-hide">
+      <div className="flex gap-1.5 overflow-x-auto pb-2 -mx-1 px-1 scrollbar-hide">
         {TABS.map(t => (
           <button key={t.id} onClick={() => setActiveTab(t.id)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold whitespace-nowrap transition-all ${activeTab === t.id ? 'bg-blue-600 text-white shadow-lg shadow-blue-500/25' : 'bg-white text-gray-500 hover:bg-gray-100 border border-gray-100'}`}>
+            className={`flex items-center gap-2 px-4 py-2.5 rounded-2xl text-sm font-bold whitespace-nowrap transition-all ${activeTab === t.id ? 'bg-emerald-600 text-white shadow-xs' : 'bg-zinc-100 text-zinc-700 hover:bg-zinc-200 border border-zinc-200'}`}>
             <span>{t.icon}</span> {t.label}
           </button>
         ))}
@@ -330,31 +324,30 @@ export default function ProfilePage() {
           </div>
           <div className="mt-5"><Field label="Bio"><TextArea value={form.bio} onChange={e => setForm({ ...form, bio: e.target.value })} placeholder="Tell us about yourself and your goals..." rows={4} /></Field></div>
 
-          {/* Jo info onboarding me bhari thi wo yahan turant dikhe */}
           {profile && (
             <div className="mt-5 grid sm:grid-cols-3 gap-4">
-              <div className="rounded-2xl bg-gray-50 border border-gray-100 p-4">
-                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">🎓 Education</p>
-                <p className="text-sm font-semibold text-gray-900 mt-1.5 capitalize">{profile.educationLevel || 'Not set'}</p>
+              <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4">
+                <p className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Education</p>
+                <p className="text-sm font-semibold text-zinc-900 mt-1.5 capitalize">{profile.educationLevel || 'Not set'}</p>
                 {profile.location?.city && (
-                  <p className="text-xs text-gray-500 mt-1">📍 {profile.location.city}{profile.location.state ? `, ${profile.location.state}` : ''}</p>
+                  <p className="text-xs text-zinc-500 mt-1">{profile.location.city}{profile.location.state ? `, ${profile.location.state}` : ''}</p>
                 )}
               </div>
-              <div className="rounded-2xl bg-gray-50 border border-gray-100 p-4">
-                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">💡 Interests</p>
-                <p className="text-sm font-semibold text-gray-900 mt-1.5">{profile.interests?.length || 0} selected</p>
-                <p className="text-xs text-gray-500 mt-1 truncate">{(profile.interests || []).join(', ') || 'None yet'}</p>
+              <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4">
+                <p className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Interests</p>
+                <p className="text-sm font-semibold text-zinc-900 mt-1.5">{profile.interests?.length || 0} selected</p>
+                <p className="text-xs text-zinc-500 mt-1 truncate">{(profile.interests || []).join(', ') || 'None yet'}</p>
               </div>
-              <div className="rounded-2xl bg-gray-50 border border-gray-100 p-4">
-                <p className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">⚡ Skills & Budget</p>
-                <p className="text-sm font-semibold text-gray-900 mt-1.5">{profile.skills?.length || 0} skills</p>
-                <p className="text-xs text-gray-500 mt-1">{profile.budget ? (BUDGET_LABELS[profile.budget] || profile.budget) : 'Budget not set'}</p>
+              <div className="rounded-2xl bg-zinc-50 border border-zinc-200 p-4">
+                <p className="text-[11px] font-bold text-zinc-500 uppercase tracking-wider">Skills &amp; Budget</p>
+                <p className="text-sm font-semibold text-zinc-900 mt-1.5">{profile.skills?.length || 0} skills</p>
+                <p className="text-xs text-zinc-500 mt-1">{profile.budget ? (BUDGET_LABELS[profile.budget] || profile.budget) : 'Budget not set'}</p>
               </div>
             </div>
           )}
           <div className="mt-6 flex justify-end">
             <button onClick={() => saveSection('personal')} disabled={saving}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-8 py-3 rounded-2xl font-bold text-sm hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 transition-all shadow-lg shadow-blue-500/25 hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2">
+              className="bg-emerald-600 text-white px-8 py-3 rounded-2xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-50 transition-all shadow-xs flex items-center gap-2">
               {saving ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Saving...</> : <>Save Personal Info <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg></>}
             </button>
           </div>
@@ -404,7 +397,7 @@ export default function ProfilePage() {
           )}
           <div className="mt-6 flex justify-end">
             <button onClick={() => saveSection('education')} disabled={saving}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-8 py-3 rounded-2xl font-bold text-sm hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 transition-all shadow-lg shadow-blue-500/25 hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2">
+              className="bg-emerald-600 text-white px-8 py-3 rounded-2xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-50 transition-all shadow-xs flex items-center gap-2">
               {saving ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Saving...</> : <>Save Education <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg></>}
             </button>
           </div>
@@ -414,11 +407,11 @@ export default function ProfilePage() {
       {/* Interests */}
       {activeTab === 'interests' && (
         <SectionCard title="Your Interests" icon="💡">
-          <p className="text-sm text-gray-500 mb-4">Select areas that excite you — we'll personalize your career recommendations.</p>
+          <p className="text-sm text-zinc-600 mb-4">Select areas that excite you — we&apos;ll personalize your career recommendations.</p>
           <ChipSelect options={INTEREST_OPTIONS} selected={interests} onToggle={setInterests} />
           <div className="mt-6 flex justify-end">
             <button onClick={() => saveSection('interests')} disabled={saving}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-8 py-3 rounded-2xl font-bold text-sm hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 transition-all shadow-lg shadow-blue-500/25 hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2">
+              className="bg-emerald-600 text-white px-8 py-3 rounded-2xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-50 transition-all shadow-xs flex items-center gap-2">
               {saving ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Saving...</> : <>Save Interests <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg></>}
             </button>
           </div>
@@ -430,26 +423,26 @@ export default function ProfilePage() {
         <SectionCard title="Your Skills" icon="⚡">
           <div className="flex flex-wrap gap-2 mb-6">
             {skills.map((s, i) => (
-              <span key={i} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-gradient-to-r from-blue-50 to-indigo-50 border border-blue-200 text-sm font-semibold text-blue-700">
-                {s.name} <span className="text-[10px] uppercase font-bold text-blue-400 bg-blue-100 px-1.5 py-0.5 rounded">{s.level}</span>
-                <button onClick={() => removeSkill(i)} className="text-blue-400 hover:text-red-500 transition-colors ml-1">×</button>
+              <span key={i} className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-sm font-semibold text-emerald-900">
+                {s.name} <span className="text-[10px] uppercase font-bold text-emerald-700 bg-white border border-emerald-200 px-1.5 py-0.5 rounded">{s.level}</span>
+                <button onClick={() => removeSkill(i)} className="text-emerald-700 hover:text-red-600 transition-colors ml-1">×</button>
               </span>
             ))}
-            {!skills.length && <p className="text-sm text-gray-400">No skills added yet</p>}
+            {!skills.length && <p className="text-sm text-zinc-500">No skills added yet</p>}
           </div>
           <div className="flex gap-3 items-end">
             <Field label="Skill Name" className="flex-1"><Input value={newSkill.name} onChange={e => setNewSkill({ ...newSkill, name: e.target.value })} placeholder="e.g. Python, React, Public Speaking" /></Field>
             <Field label="Level">
               <select value={newSkill.level} onChange={e => setNewSkill({ ...newSkill, level: e.target.value })}
-                className="px-4 py-3 border-2 border-gray-200 rounded-2xl text-sm font-medium focus:border-blue-500 focus:ring-0 outline-none bg-white">
+                className="px-4 py-3 border border-zinc-200 rounded-2xl text-sm font-medium text-zinc-900 focus:border-emerald-500 outline-none bg-white">
                 {SKILL_LEVELS.map(l => <option key={l} value={l}>{l}</option>)}
               </select>
             </Field>
-            <button onClick={addSkill} className="px-5 py-3 bg-blue-600 text-white rounded-2xl font-bold text-sm hover:bg-blue-700 transition-colors shadow-lg shadow-blue-500/25 whitespace-nowrap">+ Add</button>
+            <button onClick={addSkill} className="px-5 py-3 bg-emerald-600 text-white rounded-2xl font-bold text-sm hover:bg-emerald-700 transition-colors whitespace-nowrap">+ Add</button>
           </div>
           <div className="mt-6 flex justify-end">
             <button onClick={() => saveSection('skills')} disabled={saving}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-8 py-3 rounded-2xl font-bold text-sm hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 transition-all shadow-lg shadow-blue-500/25 hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2">
+              className="bg-emerald-600 text-white px-8 py-3 rounded-2xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-50 transition-all shadow-xs flex items-center gap-2">
               {saving ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Saving...</> : <>Save Skills <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg></>}
             </button>
           </div>
@@ -469,7 +462,7 @@ export default function ProfilePage() {
           </div>
           <div className="mt-6 flex justify-end">
             <button onClick={() => saveSection('career')} disabled={saving}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-8 py-3 rounded-2xl font-bold text-sm hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 transition-all shadow-lg shadow-blue-500/25 hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2">
+              className="bg-emerald-600 text-white px-8 py-3 rounded-2xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-50 transition-all shadow-xs flex items-center gap-2">
               {saving ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Saving...</> : <>Save Goals <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg></>}
             </button>
           </div>
@@ -497,7 +490,7 @@ export default function ProfilePage() {
               <Field label="State"><Input value={location.state} onChange={e => setLocation({ ...location, state: e.target.value })} placeholder="e.g. Maharashtra" /></Field>
               <Field label="Willing to Relocate?" className="flex items-end pb-1">
                 <button type="button" onClick={() => setLocation({ ...location, willingToRelocate: !location.willingToRelocate })}
-                  className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-bold text-sm border-2 transition-all ${location.willingToRelocate ? 'bg-emerald-600 border-emerald-600 text-white shadow-lg' : 'bg-gray-50 border-gray-200 text-gray-500'}`}>
+                  className={`flex items-center gap-2 px-5 py-3 rounded-2xl font-bold text-sm border transition-all ${location.willingToRelocate ? 'bg-emerald-600 border-emerald-600 text-white shadow-xs' : 'bg-zinc-50 border-zinc-200 text-zinc-700'}`}>
                   {location.willingToRelocate ? '✓ Yes' : 'No'}
                 </button>
               </Field>
@@ -505,7 +498,7 @@ export default function ProfilePage() {
           </div>
           <div className="mt-6 flex justify-end">
             <button onClick={() => saveSection('preferences')} disabled={saving}
-              className="bg-gradient-to-r from-blue-600 to-indigo-600 text-white px-8 py-3 rounded-2xl font-bold text-sm hover:from-blue-700 hover:to-indigo-700 disabled:opacity-50 transition-all shadow-lg shadow-blue-500/25 hover:shadow-xl hover:-translate-y-0.5 flex items-center gap-2">
+              className="bg-emerald-600 text-white px-8 py-3 rounded-2xl font-bold text-sm hover:bg-emerald-700 disabled:opacity-50 transition-all shadow-xs flex items-center gap-2">
               {saving ? <><div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" /> Saving...</> : <>Save Preferences <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2.5}><path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" /></svg></>}
             </button>
           </div>

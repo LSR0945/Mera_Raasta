@@ -17,7 +17,7 @@ async function sendOtpEmail(user, otp) {
   try {
     await sendEmail({
       to: user.email,
-      subject: `${otp} is your Mera Raasta verification code`,
+      subject: `${otp} is your Raasta verification code`,
       html: otpEmail(user.name, otp),
     });
     return { sent: true };
@@ -48,7 +48,7 @@ export const register = async (req, res, next) => {
   try {
     const { name, password, role } = req.body;
     const email = String(req.body.email || '').trim().toLowerCase();
-    const existingUser = await User.findOne({ email });
+    const existingUser = await User.findOne({ email }).select('+password');
     if (existingUser && existingUser.isEmailVerified) {
       return next(new AppError('Email already in use', 400));
     }
@@ -65,9 +65,11 @@ export const register = async (req, res, next) => {
 
     let user;
     if (existingUser) {
-      // Unverified account hai to details + fresh OTP ek hi DB write me save karo
+      const sameOwner = await existingUser.comparePassword(password).catch(() => false);
+      if (!sameOwner) {
+        return next(new AppError('An account with this email is already pending verification. Please check your email for OTP or resend verification.', 400));
+      }
       existingUser.name = name;
-      existingUser.password = password;
       if (role) existingUser.role = role;
       if (otp) {
         existingUser.emailVerificationOtp = otpFields.emailVerificationOtp;
@@ -88,10 +90,9 @@ export const register = async (req, res, next) => {
 
     logActivity(user._id, 'Account created (OTP verification pending)', 'system', { role, name });
 
-    // Email bhej sakte hain? (Gmail SMTP ya HTTP provider configured ho)
     const { sent } = otp ? await sendOtpEmail(user, otp) : { sent: false };
 
-    if (!sent) {
+    if (!sent && !canSendEmail && config.nodeEnv !== 'production') {
       const tokens = generateTokens(user._id);
       await User.findByIdAndUpdate(user._id, {
         $set: { isEmailVerified: true, refreshToken: tokens.refreshToken, lastLogin: new Date() },
@@ -110,6 +111,18 @@ export const register = async (req, res, next) => {
           user: { id: user._id, name: user.name, email: user.email, role: user.role },
           accessToken: tokens.accessToken,
           requiresVerification: false,
+          emailSent: false,
+        },
+      });
+    }
+
+    if (!sent) {
+      return res.status(201).json({
+        success: true,
+        message: 'Account created, but verification email could not be sent. Please click resend.',
+        data: {
+          user: { id: user._id, name: user.name, email: user.email, role: user.role },
+          requiresVerification: true,
           emailSent: false,
         },
       });
@@ -145,7 +158,7 @@ export const verifyEmail = async (req, res, next) => {
       res.cookie('refreshToken', tokens.refreshToken, { httpOnly: true, secure: config.nodeEnv === 'production', sameSite: config.nodeEnv === 'production' ? 'none' : 'lax', maxAge: 7 * 24 * 60 * 60 * 1000 });
       return res.status(200).json({
         success: true,
-        message: 'Email already verified! Welcome to Mera Raasta.',
+        message: 'Email already verified! Welcome to Raasta.',
         data: { email: user.email, accessToken: tokens.accessToken, user: { id: user._id, name: user.name, email: user.email, role: user.role } },
       });
     }
@@ -175,7 +188,7 @@ export const verifyEmail = async (req, res, next) => {
     logActivity(user._id, 'Email verified (OTP)', 'system', { email: user.email });
 
     // Welcome email (background) — verification ke baad hi bhejo
-    sendEmail({ to: user.email, subject: `Welcome to Mera Raasta, ${user.name}!`, html: welcomeEmail(user.name, user.role) })
+    sendEmail({ to: user.email, subject: `Welcome to Raasta, ${user.name}!`, html: welcomeEmail(user.name, user.role) })
       .catch(() => resetTransporter());
 
     // OTP verify hote hi tokens generate — website turant khul jaye
@@ -190,7 +203,7 @@ export const verifyEmail = async (req, res, next) => {
 
     res.status(200).json({
       success: true,
-      message: 'Email verified successfully! Welcome to Mera Raasta.',
+      message: 'Email verified successfully! Welcome to Raasta.',
       data: {
         email: user.email,
         accessToken,
@@ -213,31 +226,10 @@ export const resendVerification = async (req, res, next) => {
     }
     if (user.isEmailVerified) return next(new AppError('Email is already verified. Please login.', 400));
 
-    // Email bhej sakte hain? HTTP provider configured ho, ya local SMTP available ho.
-    // Render free par SMTP ports blocked hain, isliye wahan sirf HTTP providers chalenge.
     const canSendEmail = isEmailConfigured();
     const { sent } = canSendEmail ? await issueOtp(user) : { sent: false };
     if (!sent) {
-      // Email service unavailable (e.g. Render SMTP block) — auto-verify + return token so user isn't stuck
-      const tokens = generateTokens(user._id);
-      await User.updateOne(
-        { _id: user._id },
-        {
-          $set: { isEmailVerified: true, refreshToken: tokens.refreshToken, lastLogin: new Date() },
-          $unset: { emailVerificationOtp: 1, emailVerificationOtpExpires: 1 },
-        }
-      );
-      res.cookie('refreshToken', tokens.refreshToken, {
-        httpOnly: true,
-        secure: config.nodeEnv === 'production',
-        sameSite: config.nodeEnv === 'production' ? 'none' : 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-      });
-      return res.status(200).json({
-        success: true,
-        message: 'Account verified! Logging you in...',
-        data: { verified: true, accessToken: tokens.accessToken },
-      });
+      return next(new AppError('Verification email service is currently unavailable. Please try again later.', 503));
     }
 
     res.status(200).json({ success: true, message: 'OTP sent. Please check your email (and spam folder).' });
@@ -249,34 +241,10 @@ export const checkVerificationStatus = async (req, res, next) => {
     const email = String(req.query.email || req.body.email || '').trim().toLowerCase();
     if (!email) return next(new AppError('Email is required', 400));
 
-    const user = await User.findOne({ email });
-    if (!user) return next(new AppError('User not found', 404));
-
-    if (!user.isEmailVerified) {
-      return res.status(200).json({
-        success: true,
-        data: { verified: false },
-      });
-    }
-
-    // Phone ya doosre device se verify ho chuka hai — auto-login ke liye token generate karo
-    const { accessToken, refreshToken } = generateTokens(user._id);
-    await User.findByIdAndUpdate(user._id, { refreshToken, lastLogin: new Date() });
-    res.cookie('refreshToken', refreshToken, {
-      httpOnly: true,
-      secure: config.nodeEnv === 'production',
-      sameSite: config.nodeEnv === 'production' ? 'none' : 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
-
-    res.status(200).json({
+    const user = await User.findOne({ email }).select('isEmailVerified');
+    return res.status(200).json({
       success: true,
-      message: 'Email verified successfully! Logging you in...',
-      data: {
-        verified: true,
-        accessToken,
-        user: { id: user._id, name: user.name, email: user.email, role: user.role },
-      },
+      data: { verified: Boolean(user?.isEmailVerified) },
     });
   } catch (error) { next(error); }
 };

@@ -17,11 +17,11 @@ const getResend = () => {
   return resendClient;
 };
 
-// `"Mera Raasta" <satishrajput207001@gmail.com>` jaise string se email + name nikalo
+// `"Raasta" <satishrajput207001@gmail.com>` jaise string se email + name nikalo
 const parseFrom = () => {
   const raw = String(config.smtpFrom || config.smtpUser || 'onboarding@resend.dev').trim();
   const match = raw.match(/<([^>]+)>/);
-  return { name: 'Mera Raasta', email: (match ? match[1] : raw).trim() };
+  return { name: 'Raasta', email: (match ? match[1] : raw).trim() };
 };
 
 // HTTPS POST helper — har request par timeout, taaki serverless me hang na ho
@@ -83,7 +83,7 @@ export const sendEmail = async ({ to, subject, html }) => {
   if (!recipients.length) throw new Error('Email recipient missing');
 
   const from = parseFrom();
-  const fromHeader = config.smtpFrom || `"Mera Raasta" <${from.email}>`;
+  const fromHeader = config.smtpFrom || `"Raasta" <${from.email}>`;
 
   // Saare configured providers — ek fail ho to agla try hota hai
   const providers = [];
@@ -93,7 +93,7 @@ export const sendEmail = async ({ to, subject, html }) => {
   if (resend) {
     // Resend free tier par @gmail.com/@yahoo.com sender allowed nahi hai — onboarding@resend.dev fallback use karo
     const isFreeWebmail = /@(gmail|yahoo|outlook|hotmail)\.com$/i.test(from.email);
-    const resendFrom = isFreeWebmail ? 'Mera Raasta <onboarding@resend.dev>' : fromHeader;
+    const resendFrom = isFreeWebmail ? 'Raasta <onboarding@resend.dev>' : fromHeader;
     providers.push({
       name: 'Resend',
       send: async () => {
@@ -215,9 +215,9 @@ export const welcomeEmail = (name, role) => {
       <tr><td align="center">
         <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
 
-          <tr><td style="background:linear-gradient(135deg,${color},#6366f1);padding:40px 40px 30px;text-align:center;">
+          <tr><td style="background:linear-gradient(135deg,${color},#0d9488);padding:40px 40px 30px;text-align:center;">
             <div style="width:70px;height:70px;background:rgba(255,255,255,0.2);border-radius:20px;display:inline-block;line-height:70px;font-size:32px;">🛤️</div>
-            <h1 style="color:#ffffff;font-size:28px;margin:20px 0 8px;font-weight:800;">Welcome to Mera Raasta!</h1>
+            <h1 style="color:#ffffff;font-size:28px;margin:20px 0 8px;font-weight:800;">Welcome to Raasta!</h1>
             <p style="color:rgba(255,255,255,0.85);font-size:15px;margin:0;">Your journey to the perfect career starts now</p>
           </td></tr>
 
@@ -228,7 +228,7 @@ export const welcomeEmail = (name, role) => {
             </p>
 
             <div style="text-align:center;margin:30px 0;">
-              <span style="display:inline-block;background:linear-gradient(135deg,${color},#6366f1);color:#fff;padding:12px 32px;border-radius:50px;font-size:14px;font-weight:700;letter-spacing:1px;box-shadow:0 4px 12px ${color}44;">
+              <span style="display:inline-block;background:linear-gradient(135deg,${color},#0d9488);color:#fff;padding:12px 32px;border-radius:50px;font-size:14px;font-weight:700;letter-spacing:1px;box-shadow:0 4px 12px ${color}44;">
                 🎉 YOU'RE A ${label.toUpperCase()}
               </span>
             </div>
@@ -258,7 +258,7 @@ export const welcomeEmail = (name, role) => {
             </div>
 
             <div style="text-align:center;margin:36px 0;">
-              <a href="http://localhost:5173/login" style="display:inline-block;background:linear-gradient(135deg,${color},#6366f1);color:#ffffff;padding:16px 40px;border-radius:14px;text-decoration:none;font-size:15px;font-weight:700;box-shadow:0 6px 20px ${color}44;">
+              <a href="${config.clientUrl.split(',')[0].trim()}/login" style="display:inline-block;background:linear-gradient(135deg,${color},#0d9488);color:#ffffff;padding:16px 40px;border-radius:14px;text-decoration:none;font-size:15px;font-weight:700;box-shadow:0 6px 20px ${color}44;">
                 Go to Dashboard →
               </a>
             </div>
@@ -269,7 +269,7 @@ export const welcomeEmail = (name, role) => {
           </td></tr>
 
           <tr><td style="background:#f8fafc;padding:24px 40px;text-align:center;border-top:1px solid #e2e8f0;">
-            <p style="color:#94a3b8;font-size:12px;margin:0 0 8px;">© 2026 Mera Raasta — India's Smartest Career Guidance Platform</p>
+            <p style="color:#94a3b8;font-size:12px;margin:0 0 8px;">© 2026 Raasta — Career &amp; Education Guidance Platform</p>
             <p style="color:#cbd5e1;font-size:11px;margin:0;">This is an automated email. Please do not reply.</p>
           </td></tr>
 
@@ -291,24 +291,24 @@ export const verificationEmail = (name, verifyUrl) => {
   <!DOCTYPE html>
   <html>
   <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-  <body style="margin:0;padding:0;background:#f1f5f9;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;">
-    <table width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:40px 20px;">
+  <body style="margin:0;padding:0;background:#f4f4f5;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:40px 20px;">
       <tr><td align="center">
         <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
 
-          <tr><td style="background:linear-gradient(135deg,#2563eb,#6366f1);padding:40px;text-align:center;">
+          <tr><td style="background:linear-gradient(135deg,#059669,#0d9488);padding:40px;text-align:center;">
             <h1 style="color:#ffffff;font-size:26px;margin:0 0 8px;font-weight:800;">Verify your email</h1>
-            <p style="color:rgba(255,255,255,0.85);font-size:14px;margin:0;">One click and your Mera Raasta account is ready</p>
+            <p style="color:rgba(255,255,255,0.85);font-size:14px;margin:0;">One click and your Raasta account is ready</p>
           </td></tr>
 
           <tr><td style="padding:40px;">
-            <p style="color:#334155;font-size:16px;line-height:1.7;margin:0 0 16px;">Hi <strong style="color:#2563eb;">${safeName}</strong>,</p>
+            <p style="color:#334155;font-size:16px;line-height:1.7;margin:0 0 16px;">Hi <strong style="color:#059669;">${safeName}</strong>,</p>
             <p style="color:#475569;font-size:15px;line-height:1.8;margin:0 0 28px;">
-              Thanks for signing up on <strong>Mera Raasta</strong>. Please confirm your email address by clicking the button below.
+              Thanks for signing up on <strong>Raasta</strong>. Please confirm your email address by clicking the button below.
             </p>
 
             <div style="text-align:center;margin:32px 0;">
-              <a href="${verifyUrl}" style="display:inline-block;background:linear-gradient(135deg,#2563eb,#6366f1);color:#ffffff;padding:16px 42px;border-radius:12px;text-decoration:none;font-size:16px;font-weight:700;box-shadow:0 4px 14px rgba(37,99,235,0.35);">
+              <a href="${verifyUrl}" style="display:inline-block;background:linear-gradient(135deg,#059669,#0d9488);color:#ffffff;padding:16px 42px;border-radius:12px;text-decoration:none;font-size:16px;font-weight:700;box-shadow:0 4px 14px rgba(5,150,105,0.3);">
                 Verify Email & Open Website
               </a>
             </div>
@@ -316,7 +316,7 @@ export const verificationEmail = (name, verifyUrl) => {
             <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:18px;margin:24px 0;">
               <p style="color:#64748b;font-size:12px;line-height:1.7;margin:0;">
                 Button kaam na kare to ye link browser me paste karein:<br>
-                <a href="${verifyUrl}" style="color:#2563eb;word-break:break-all;">${verifyUrl}</a>
+                <a href="${verifyUrl}" style="color:#059669;word-break:break-all;">${verifyUrl}</a>
               </p>
             </div>
 
@@ -326,7 +326,7 @@ export const verificationEmail = (name, verifyUrl) => {
           </td></tr>
 
           <tr><td style="background:#f8fafc;padding:22px 40px;text-align:center;border-top:1px solid #e2e8f0;">
-            <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 Mera Raasta &mdash; India's Smartest Career Guidance Platform</p>
+            <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 Raasta &mdash; Career &amp; Education Guidance Platform</p>
           </td></tr>
 
         </table>
@@ -348,18 +348,18 @@ export const otpEmail = (name, otp) => {
   <!DOCTYPE html>
   <html>
   <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
-  <body style="margin:0;padding:0;background:#f1f5f9;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;">
-    <table width="100%" cellpadding="0" cellspacing="0" style="background:#f1f5f9;padding:40px 20px;">
+  <body style="margin:0;padding:0;background:#f4f4f5;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:40px 20px;">
       <tr><td align="center">
         <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
 
-          <tr><td style="background:linear-gradient(135deg,#2563eb,#6366f1);padding:40px;text-align:center;">
+          <tr><td style="background:linear-gradient(135deg,#059669,#0d9488);padding:40px;text-align:center;">
             <h1 style="color:#ffffff;font-size:26px;margin:0 0 8px;font-weight:800;">Verify your email</h1>
-            <p style="color:rgba(255,255,255,0.85);font-size:14px;margin:0;">Enter this code on Mera Raasta to activate your account</p>
+            <p style="color:rgba(255,255,255,0.85);font-size:14px;margin:0;">Enter this code on Raasta to activate your account</p>
           </td></tr>
 
           <tr><td style="padding:40px;">
-            <p style="color:#334155;font-size:16px;line-height:1.7;margin:0 0 16px;">Hi <strong style="color:#2563eb;">${safeName}</strong>,</p>
+            <p style="color:#334155;font-size:16px;line-height:1.7;margin:0 0 16px;">Hi <strong style="color:#059669;">${safeName}</strong>,</p>
             <p style="color:#475569;font-size:15px;line-height:1.8;margin:0 0 28px;">
               Aapka verification code neeche diya gaya hai. Website par ye <strong>6-digit OTP</strong> enter karein:
             </p>
@@ -370,7 +370,7 @@ export const otpEmail = (name, otp) => {
 
             <div style="background:#fff7ed;border:1px solid #fed7aa;border-radius:12px;padding:16px;margin:24px 0;">
               <p style="color:#9a3412;font-size:13px;line-height:1.7;margin:0;">
-                &#9200; Ye OTP <strong>10 minute</strong> tak valid hai. Kisi ko bhi share na karein — Mera Raasta kabhi OTP nahi maangta.
+                &#9200; Ye OTP <strong>10 minute</strong> tak valid hai. Kisi ko bhi share na karein — Raasta kabhi OTP nahi maangta.
               </p>
             </div>
 
@@ -380,9 +380,50 @@ export const otpEmail = (name, otp) => {
           </td></tr>
 
           <tr><td style="background:#f8fafc;padding:22px 40px;text-align:center;border-top:1px solid #e2e8f0;">
-            <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 Mera Raasta &mdash; India's Smartest Career Guidance Platform</p>
+            <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 Raasta &mdash; Career &amp; Education Guidance Platform</p>
           </td></tr>
 
+        </table>
+      </td></tr>
+    </table>
+  </body>
+  </html>`;
+};
+
+/* ===== Password Reset OTP Template ===== */
+export const passwordResetEmail = (name, otp) => {
+  const safeName = String(name || 'there').replace(/[&<>"']/g, (c) => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  }[c]));
+  const safeOtp = String(otp).replace(/\D/g, '');
+
+  return `
+  <!DOCTYPE html>
+  <html>
+  <head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+  <body style="margin:0;padding:0;background:#f4f4f5;font-family:'Segoe UI',Tahoma,Geneva,Verdana,sans-serif;">
+    <table width="100%" cellpadding="0" cellspacing="0" style="background:#f4f4f5;padding:40px 20px;">
+      <tr><td align="center">
+        <table width="600" cellpadding="0" cellspacing="0" style="background:#ffffff;border-radius:20px;overflow:hidden;box-shadow:0 4px 24px rgba(0,0,0,0.08);">
+          <tr><td style="background:linear-gradient(135deg,#059669,#0d9488);padding:36px;text-align:center;">
+            <h1 style="color:#ffffff;font-size:24px;margin:0 0 8px;font-weight:800;">Reset Your Password</h1>
+            <p style="color:rgba(255,255,255,0.85);font-size:14px;margin:0;">Use this verification code to set a new password</p>
+          </td></tr>
+          <tr><td style="padding:36px;">
+            <p style="color:#334155;font-size:16px;line-height:1.7;margin:0 0 16px;">Hi <strong>${safeName}</strong>,</p>
+            <p style="color:#475569;font-size:15px;line-height:1.7;margin:0 0 24px;">
+              We received a request to reset your Raasta password. Enter the 6-digit code below:
+            </p>
+            <div style="text-align:center;margin:28px 0;">
+              <span style="display:inline-block;background:#f8fafc;border:2px dashed #cbd5e1;border-radius:16px;padding:20px 42px;font-size:40px;font-weight:800;letter-spacing:12px;color:#1e293b;font-family:Consolas,'Courier New',monospace;">${safeOtp}</span>
+            </div>
+            <p style="color:#64748b;font-size:13px;line-height:1.6;margin:0;">
+              This code expires in <strong>10 minutes</strong>. If you did not request a password reset, you can safely ignore this email.
+            </p>
+          </td></tr>
+          <tr><td style="background:#f8fafc;padding:20px 36px;text-align:center;border-top:1px solid #e2e8f0;">
+            <p style="color:#94a3b8;font-size:12px;margin:0;">&copy; 2026 Raasta</p>
+          </td></tr>
         </table>
       </td></tr>
     </table>

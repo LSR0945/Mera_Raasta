@@ -1,8 +1,68 @@
 import Career from '../models/Career.js';
 import CareerRecommendation from '../models/CareerRecommendation.js';
 import StudentProfile from '../models/StudentProfile.js';
-import { AppError } from '../utils/helpers.js';
+import { AppError, escapeRegex } from '../utils/helpers.js';
 import { logActivity } from './activity.controller.js';
+
+function scoreCareerForProfile(career, profile) {
+  const interests = (profile.interests || []).map((i) => String(i).toLowerCase());
+  const skills = (profile.skills || []).map((s) => String(s.name || s).toLowerCase());
+  const dream = String(profile.careerGoals?.dreamJob || '').toLowerCase();
+  const haystack = `${career.title} ${career.category || ''} ${career.shortDescription || ''} ${career.description || ''}`.toLowerCase();
+  const reqSkills = (career.requiredSkills || []).map((s) => String(s.name || s).toLowerCase());
+
+  let interestMatches = 0;
+  for (const intr of interests) {
+    if (haystack.includes(intr) || intr.includes(String(career.category || '').toLowerCase())) {
+      interestMatches++;
+    }
+  }
+
+  let skillMatches = 0;
+  for (const sk of skills) {
+    if (reqSkills.some((r) => r.includes(sk) || sk.includes(r)) || haystack.includes(sk)) {
+      skillMatches++;
+    }
+  }
+
+  const dreamMatch = dream && (career.title.toLowerCase().includes(dream) || dream.includes(career.title.toLowerCase()) || haystack.includes(dream));
+
+  const interestScore = Math.min(95, 55 + interestMatches * 15 + (dreamMatch ? 20 : 0));
+  const skillScore = Math.min(95, 45 + skillMatches * 16 + (skills.length ? 8 : 0));
+  const academicScore = ['undergraduate', 'postgraduate'].includes(profile.educationLevel) ? 80 : profile.educationLevel === '12th' ? 74 : 68;
+  const costText = String(career.educationCost || '').toLowerCase();
+  const budgetScore = profile.budget === 'low' && /high|expensive|lakh/i.test(costText) ? 58 : 78;
+  const overall = Math.round(interestScore * 0.38 + skillScore * 0.27 + academicScore * 0.2 + budgetScore * 0.15);
+
+  const reasons = [];
+  if (dreamMatch) reasons.push(`aligns directly with your goal (${profile.careerGoals.dreamJob})`);
+  if (interestMatches > 0) reasons.push(`matches ${interestMatches} of your selected interests`);
+  if (skillMatches > 0) reasons.push(`builds on ${skillMatches} of your current skills`);
+  if (!reasons.length) reasons.push(`fits your ${profile.educationLevel || 'current'} education profile`);
+
+  return {
+    career,
+    fitScores: { academic: academicScore, interest: interestScore, skills: skillScore, budget: budgetScore, overall },
+    reasoning: `Recommended because it ${reasons.join(' and ')}.`,
+  };
+}
+
+async function generateProfileRecommendation(userId, profile) {
+  const careers = await Career.find({ isActive: true });
+  if (!careers.length) return null;
+
+  const ranked = careers
+    .map((c) => scoreCareerForProfile(c, profile))
+    .sort((a, b) => b.fitScores.overall - a.fitScores.overall);
+
+  const [a, b, c] = ranked;
+  return CareerRecommendation.create({
+    student: userId,
+    planA: a ? { career: a.career._id, fitScores: a.fitScores, reasoning: a.reasoning } : undefined,
+    planB: b ? { career: b.career._id, fitScores: b.fitScores, reasoning: b.reasoning } : undefined,
+    planC: c ? { career: c.career._id, fitScores: c.fitScores, reasoning: c.reasoning } : undefined,
+  });
+}
 
 export const getAllCareers = async (req, res, next) => {
   try {
@@ -10,16 +70,17 @@ export const getAllCareers = async (req, res, next) => {
     const filter = { isActive: true };
     if (category) filter.category = category;
     if (search) {
+      const rx = escapeRegex(search);
       filter.$or = [
-        { title: { $regex: search, $options: 'i' } },
-        { category: { $regex: search, $options: 'i' } },
-        { shortDescription: { $regex: search, $options: 'i' } },
+        { title: { $regex: rx, $options: 'i' } },
+        { category: { $regex: rx, $options: 'i' } },
+        { shortDescription: { $regex: rx, $options: 'i' } },
       ];
     }
     const skip = (parseInt(page) - 1) * parseInt(limit);
     const [careers, total] = await Promise.all([
       Career.find(filter).skip(skip).limit(parseInt(limit)),
-      Career.countDocuments(filter)
+      Career.countDocuments(filter),
     ]);
     res.status(200).json({ success: true, data: { careers, pagination: { total, page: parseInt(page), pages: Math.ceil(total / parseInt(limit)) } } });
   } catch (error) { next(error); }
@@ -56,20 +117,8 @@ export const getRecommendations = async (req, res, next) => {
     const profile = await StudentProfile.findOne({ user: req.user._id });
     if (!profile) return next(new AppError('Please complete your profile first', 400));
     let rec = await CareerRecommendation.findOne({ student: req.user._id });
-    if (!rec) {
-      const careers = await Career.find({ isActive: true }).limit(3);
-      if (careers.length >= 1) {
-        rec = await CareerRecommendation.create({
-          student: req.user._id,
-          planA: { career: careers[0]._id, fitScores: { academic: 75, interest: 80, skills: 70, budget: 65, overall: 72 }, reasoning: 'Based on your interests and education level.' },
-          planB: careers[1] ? { career: careers[1]._id, fitScores: { academic: 65, interest: 70, skills: 60, budget: 70, overall: 66 }, reasoning: 'Alternative option matching your profile.' } : undefined,
-          planC: careers[2] ? { career: careers[2]._id, fitScores: { academic: 55, interest: 60, skills: 50, budget: 75, overall: 60 }, reasoning: 'Worth exploring as a backup plan.' } : undefined,
-        });
-      }
-    }
-    if (rec) {
-      await rec.populate('planA.career planB.career planC.career');
-    }
+    if (!rec) rec = await generateProfileRecommendation(req.user._id, profile);
+    if (rec) await rec.populate('planA.career planB.career planC.career');
     res.status(200).json({ success: true, data: { recommendation: rec } });
   } catch (error) { next(error); }
 };
@@ -79,16 +128,7 @@ export const refreshRecommendations = async (req, res, next) => {
     await CareerRecommendation.deleteMany({ student: req.user._id });
     const profile = await StudentProfile.findOne({ user: req.user._id });
     if (!profile) return next(new AppError('Please complete your profile first', 400));
-    let rec;
-    const careers = await Career.find({ isActive: true }).limit(3);
-    if (careers.length >= 1) {
-      rec = await CareerRecommendation.create({
-        student: req.user._id,
-        planA: { career: careers[0]._id, fitScores: { academic: 75, interest: 80, skills: 70, budget: 65, overall: 72 }, reasoning: 'Based on your interests and education level.' },
-        planB: careers[1] ? { career: careers[1]._id, fitScores: { academic: 65, interest: 70, skills: 60, budget: 70, overall: 66 }, reasoning: 'Alternative option matching your profile.' } : undefined,
-        planC: careers[2] ? { career: careers[2]._id, fitScores: { academic: 55, interest: 60, skills: 50, budget: 75, overall: 60 }, reasoning: 'Worth exploring as a backup plan.' } : undefined,
-      });
-    }
+    const rec = await generateProfileRecommendation(req.user._id, profile);
     if (rec) await rec.populate('planA.career planB.career planC.career');
     res.status(200).json({ success: true, data: { recommendation: rec } });
   } catch (error) { next(error); }

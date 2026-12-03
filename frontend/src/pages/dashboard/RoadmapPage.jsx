@@ -1,67 +1,20 @@
-import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { roadmapAPI } from '../../api/roadmap';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { roadmapAPI, nbaAPI } from '../../api/roadmap';
+import api from '../../api/axios';
 import { useLanguage } from '../../contexts/LanguageContext';
 import toast from 'react-hot-toast';
 import BackButton from '../../components/common/BackButton';
+import RoadmapWizard from '../../components/roadmap/RoadmapWizard';
+import RoadmapStagesView from '../../components/roadmap/RoadmapStagesView';
+import PlanAlternativesPanel from '../../components/roadmap/PlanAlternativesPanel';
+import StudyTimetableView from '../../components/roadmap/StudyTimetableView';
+import NextBestActionPanel from '../../components/roadmap/NextBestActionPanel';
+import WhatIfSimulatorCard from '../../components/career/WhatIfSimulatorCard';
+import EligibilityCheckerCard from '../../components/career/EligibilityCheckerCard';
+import { ESTIMATE_DISCLAIMER_TEXT } from '../../utils/phase2Helpers';
 
 const STEP_ICONS = { setup: '\u2699\uFE0F', education: '\uD83D\uDCD6', course: '\uD83C\uDF93', project: '\uD83D\uDD28', skill: '\u26A1', interview: '\uD83C\uDFA4', resume: '\uD83D\uDCC4', internship: '\uD83D\uDCBC', job: '\uD83D\uDE80', practice: '\uD83C\uDFCB\uFE0F', application: '\uD83D\uDCE3', milestone: '\uD83C\uDFC1', profile: '\uD83D\uDC64', general: '\uD83D\uDCCC' };
 const DIFFICULTY_badges = { easy: 'bg-emerald-50 text-emerald-700 border border-emerald-200', medium: 'bg-amber-50 text-amber-700 border border-amber-200', hard: 'bg-rose-50 text-rose-700 border border-rose-200' };
-
-const CAREER_OPTIONS = [
-  'Software Engineer', 'Data Scientist', 'Doctor', 'MBA', 'Law',
-  'Teacher', 'Civil Services (UPSC)', 'Banking', 'Designer',
-  'Fashion Design', 'Graphic Design', 'Interior Design',
-  'AI/ML Engineer', 'Cyber Security', 'Cloud Computing',
-  'Nursing', 'Pharmacy', 'Agriculture', 'Journalism',
-  'Hotel Management', 'Chartered Accountant', 'Company Secretary',
-  'Mechanical Engineer', 'Civil Engineer', 'Electrical Engineer',
-  'Digital Marketing', 'Content Creator', 'Photographer',
-  'Defence (NDA/CDS)', 'Police (SSC)', 'Railways',
-];
-
-function DarkDropdown({ label, value, options, placeholder, onSelect, searchPlaceholder }) {
-  const [open, setOpen] = useState(false);
-  const [search, setSearch] = useState('');
-  const ref = useRef(null);
-  useEffect(() => {
-    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
-    document.addEventListener('mousedown', handler);
-    return () => document.removeEventListener('mousedown', handler);
-  }, []);
-  const filtered = options.filter(o => !search || o.toLowerCase().includes(search.toLowerCase()));
-  return (
-    <div ref={ref} className="relative">
-      <label className="text-sm text-zinc-600 mb-1 block">{label}</label>
-      <button type="button" onClick={() => setOpen(!open)}
-        className="w-full bg-white border border-zinc-200 rounded-xl px-4 py-3 text-left text-sm transition-all hover:border-emerald-400 focus:border-emerald-500 focus:outline-none">
-        <span className={value ? 'text-zinc-900' : 'text-zinc-400'}>{value || placeholder}</span>
-        <span className="absolute right-4 top-[2.3rem] text-zinc-400 text-xs">{open ? '\u25B2' : '\u25BC'}</span>
-      </button>
-      {open && (
-        <div className="absolute z-50 w-full mt-1 bg-white border border-zinc-200 rounded-xl shadow-xl max-h-72 overflow-hidden">
-          {options.length > 10 && (
-            <div className="p-2 border-b border-zinc-100">
-              <input type="text" value={search} onChange={(e) => setSearch(e.target.value)}
-                placeholder={searchPlaceholder || 'Search...'} autoFocus
-                className="w-full bg-zinc-50 border border-zinc-200 rounded-lg px-3 py-2 text-sm text-zinc-900 placeholder-zinc-400 focus:outline-none focus:border-emerald-500" />
-            </div>
-          )}
-          <div className="max-h-60 overflow-y-auto custom-scrollbar">
-            {filtered.length === 0 ? (
-              <div className="px-4 py-3 text-zinc-500 text-sm">No results found</div>
-            ) : filtered.map(opt => (
-              <button key={opt} type="button"
-                onClick={() => { onSelect(opt); setOpen(false); setSearch(''); }}
-                className={`w-full text-left px-4 py-2.5 text-sm transition-colors ${value === opt ? 'bg-emerald-600 text-white' : 'text-zinc-700 hover:bg-zinc-50 hover:text-zinc-900'}`}>
-                {opt}
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
 
 function CountUp({ target, suffix = '' }) {
   const [val, setVal] = useState(0);
@@ -103,181 +56,6 @@ function MilestonePopup({ milestone }) {
   );
 }
 
-const EDUCATION_LEVELS = [
-  'Class 8 or below',
-  'Class 9-10',
-  'Class 11-12',
-  'College / Undergraduate',
-  'Graduate / Postgraduate',
-];
-
-function GenerateForm({ onGenerate, loading }) {
-  const [careerGoal, setCareerGoal] = useState('');
-  const [educationLevel, setEducationLevel] = useState('');
-  const [stream, setStream] = useState('');
-  const [interests, setInterests] = useState('');
-  const [timeline, setTimeline] = useState('moderate');
-  const [budget, setBudget] = useState('medium');
-  const [showSuggestions, setShowSuggestions] = useState(false);
-
-  const filteredSuggestions = useMemo(() => {
-    const q = careerGoal.trim().toLowerCase();
-    if (!q) return CAREER_OPTIONS.slice(0, 8);
-    return CAREER_OPTIONS.filter((c) => c.toLowerCase().includes(q)).slice(0, 8);
-  }, [careerGoal]);
-
-  const handleSubmit = () => {
-    const goal = careerGoal.trim();
-    if (!goal) { toast.error('Please enter what you want to become'); return; }
-    if (!educationLevel) { toast.error('Please select your current class / education level'); return; }
-    onGenerate({
-      careerGoal: goal,
-      educationLevel,
-      stream: stream.trim(),
-      specificInterests: interests.trim(),
-      timeline,
-      budget,
-    });
-  };
-
-  return (
-    <div className="max-w-4xl mx-auto space-y-8">
-      <BackButton to="/dashboard" label="Back to Dashboard" />
-      <div className="relative bg-gradient-to-br from-emerald-50 via-white to-teal-50 border border-emerald-200/80 rounded-3xl p-8 lg:p-12 text-zinc-900 overflow-hidden shadow-xs">
-        <Particles count={25} />
-        <div className="relative z-10 text-center">
-          <div className="w-20 h-20 bg-white rounded-3xl flex items-center justify-center text-5xl mx-auto mb-6 border border-emerald-200 shadow-xs">{'\uD83C\uDFD7\uFE0F'}</div>
-          <h1 className="text-3xl lg:text-5xl font-extrabold mb-3 tracking-tight text-zinc-900">Create Your Roadmap</h1>
-          <p className="text-zinc-600 text-lg max-w-xl mx-auto">
-            Apni <span className="text-zinc-900 font-bold">information</span> aur <span className="text-zinc-900 font-bold">career goal</span> batayein — hum aapke liye step-by-step roadmap bana denge.
-          </p>
-        </div>
-      </div>
-
-      <div className="bg-white rounded-3xl border border-zinc-200 p-8 lg:p-10 space-y-6 shadow-xs">
-        <div>
-          <h2 className="text-xl font-extrabold text-zinc-900 mb-1">Your Information &amp; Career Goal</h2>
-          <p className="text-sm text-zinc-500">Apni class, subjects aur aap kya banna chahte hain wo bharein — roadmap turant ban jayega.</p>
-        </div>
-
-        {/* 1. Current Class / Education Level */}
-        <div>
-          <label className="text-sm text-zinc-600 font-semibold mb-2 block">Current Class / Education Level *</label>
-          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-            {EDUCATION_LEVELS.map((lvl) => (
-              <button
-                key={lvl}
-                type="button"
-                onClick={() => setEducationLevel(lvl)}
-                className={`px-3.5 py-2.5 rounded-xl border-2 text-left text-xs font-semibold transition-all ${
-                  educationLevel === lvl
-                    ? 'border-emerald-600 bg-emerald-50 text-emerald-900'
-                    : 'border-zinc-200 bg-zinc-50/70 text-zinc-700 hover:border-zinc-300'
-                }`}
-              >
-                {lvl}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        {/* 2. Stream / Subjects & Interests */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div>
-            <label className="text-sm text-zinc-600 font-semibold mb-1.5 block">Current Stream / Subjects</label>
-            <input
-              type="text"
-              value={stream}
-              onChange={(e) => setStream(e.target.value)}
-              placeholder="e.g. Science (PCM), Commerce, Arts, Maths..."
-              className="w-full bg-zinc-50/70 focus:bg-white border border-zinc-200 rounded-xl px-4 py-3 text-sm text-zinc-900 placeholder-zinc-400 focus:border-emerald-500 focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="text-sm text-zinc-600 font-semibold mb-1.5 block">Your Interests / Strengths</label>
-            <input
-              type="text"
-              value={interests}
-              onChange={(e) => setInterests(e.target.value)}
-              placeholder="e.g. Coding, Biology, Drawing, Teaching..."
-              className="w-full bg-zinc-50/70 focus:bg-white border border-zinc-200 rounded-xl px-4 py-3 text-sm text-zinc-900 placeholder-zinc-400 focus:border-emerald-500 focus:outline-none"
-            />
-          </div>
-        </div>
-
-        {/* 3. What do you want to become? (Free text + Quick Suggestions) */}
-        <div className="relative">
-          <label className="text-sm text-zinc-600 font-semibold mb-1.5 block">Aap Kya Banna Chahte Hain? (Career Goal) *</label>
-          <input
-            type="text"
-            value={careerGoal}
-            onFocus={() => setShowSuggestions(true)}
-            onBlur={() => setTimeout(() => setShowSuggestions(false), 180)}
-            onChange={(e) => { setCareerGoal(e.target.value); setShowSuggestions(true); }}
-            placeholder="Type any goal (e.g. Software Engineer, IAS Officer, Doctor, Pilot...)"
-            className="w-full bg-zinc-50/70 focus:bg-white border border-zinc-200 rounded-xl px-4 py-3 text-sm text-zinc-900 placeholder-zinc-400 focus:border-emerald-500 focus:outline-none"
-          />
-          {showSuggestions && filteredSuggestions.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {filteredSuggestions.map((opt) => (
-                <button
-                  key={opt}
-                  type="button"
-                  onMouseDown={(e) => { e.preventDefault(); setCareerGoal(opt); setShowSuggestions(false); }}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-medium border transition-all ${
-                    careerGoal === opt
-                      ? 'bg-emerald-600 text-white border-emerald-600'
-                      : 'bg-zinc-100 text-zinc-700 border-zinc-200 hover:bg-zinc-200 hover:text-zinc-900'
-                  }`}
-                >
-                  {opt}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <div>
-          <label className="text-sm text-zinc-600 font-semibold mb-3 block">Timeline</label>
-          <div className="grid grid-cols-3 gap-3">
-            {[{ v: 'fast', l: 'Fast', d: 'Intense, shorter durations' }, { v: 'moderate', l: 'Moderate', d: 'Balanced pace (Recommended)' }, { v: 'relaxed', l: 'Relaxed', d: 'More time, deeper learning' }].map(t => (
-              <button key={t.v} type="button" onClick={() => setTimeline(t.v)}
-                className={`p-4 rounded-xl border-2 text-left transition-all ${timeline === t.v ? 'border-emerald-600 bg-emerald-50' : 'border-zinc-200 bg-zinc-50/70 hover:border-zinc-300'}`}>
-                <span className={`block font-bold text-sm ${timeline === t.v ? 'text-emerald-900' : 'text-zinc-800'}`}>{t.l}</span>
-                <span className="block text-[11px] text-zinc-500 mt-1">{t.d}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div>
-          <label className="text-sm text-zinc-600 font-semibold mb-3 block">Budget</label>
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {[{ v: 'low', l: 'Low', i: 'Free resources' }, { v: 'medium', l: 'Medium', i: 'Mix free + paid' }, { v: 'high', l: 'High', i: 'Premium courses' }, { v: 'very_high', l: 'Very High', i: 'No limits' }].map(b => (
-              <button key={b.v} type="button" onClick={() => setBudget(b.v)}
-                className={`p-3 rounded-xl border-2 text-center transition-all ${budget === b.v ? 'border-emerald-600 bg-emerald-50' : 'border-zinc-200 bg-zinc-50/70 hover:border-zinc-300'}`}>
-                <span className={`block font-bold text-xs ${budget === b.v ? 'text-emerald-900' : 'text-zinc-800'}`}>{b.l}</span>
-                <span className="block text-[10px] text-zinc-500 mt-0.5">{b.i}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <button onClick={handleSubmit} disabled={loading || !careerGoal.trim() || !educationLevel}
-          className="w-full bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-8 py-4 rounded-2xl font-bold text-base hover:from-emerald-700 hover:to-teal-700 disabled:opacity-40 transition-all shadow-sm flex items-center justify-center gap-3">
-          {loading ? (
-            <>
-              <svg className="animate-spin w-5 h-5" fill="none" viewBox="0 0 24 24"><circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" /><path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" /></svg>
-              Generating Your Roadmap...
-            </>
-          ) : (
-            <>{'\uD83D\uDE80'} Generate My Roadmap</>
-          )}
-        </button>
-      </div>
-    </div>
-  );
-}
 function EditMode({ roadmap, onSave, onCancel, onDelete }) {
   const [editNodes, setEditNodes] = useState(JSON.parse(JSON.stringify(roadmap.nodes || [])));
   const [editTitle, setEditTitle] = useState(roadmap.title || '');
@@ -421,9 +199,12 @@ function DeleteModal({ onConfirm, onCancel }) {
 export default function RoadmapPage() {
   const { t } = useLanguage();
   const [roadmap, setRoadmap] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [nba, setNba] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [generating, setGenerating] = useState(false);
   const [view, setView] = useState('loading');
+  const [activeTab, setActiveTab] = useState('steps');
+  const [showWizardModal, setShowWizardModal] = useState(false);
   const [editMode, setEditMode] = useState(false);
   const [showDelete, setShowDelete] = useState(false);
   const [showMilestone, setShowMilestone] = useState(null);
@@ -437,41 +218,40 @@ export default function RoadmapPage() {
   const loadRoadmap = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await roadmapAPI.get();
-      const rm = pickRoadmap(res);
-      if (rm && rm._id) {
-        setRoadmap(rm);
-        setView('roadmap');
-      } else {
-        setRoadmap(null);
-        setView('form');
+      const [rmRes, profRes, nbaRes] = await Promise.allSettled([
+        roadmapAPI.get(),
+        api.get('/profile'),
+        nbaAPI.get(),
+      ]);
+      if (profRes.status === 'fulfilled') {
+        setProfile(profRes.value?.data?.data?.profile || null);
       }
-    } catch (err) {
-      if (err.response && err.response.status === 404) {
-        setRoadmap(null);
-        setView('form');
+      if (nbaRes.status === 'fulfilled') {
+        setNba(nbaRes.value?.data?.data?.nextBestAction || null);
+      }
+      if (rmRes.status === 'fulfilled') {
+        const rm = pickRoadmap(rmRes.value);
+        if (rm && rm._id) {
+          setRoadmap(rm);
+          setView('roadmap');
+        } else {
+          setRoadmap(null);
+          setView('form');
+        }
       } else {
-        toast.error('Failed to load roadmap');
-        setView('form');
+        const err = rmRes.reason;
+        if (err?.response?.status === 404) {
+          setRoadmap(null);
+          setView('form');
+        } else {
+          toast.error('Failed to load roadmap');
+          setView('form');
+        }
       }
     } finally { setLoading(false); }
   }, []);
 
   useEffect(() => { loadRoadmap(); }, [loadRoadmap]);
-
-  const handleGenerate = async (data) => {
-    setGenerating(true);
-    try {
-      const res = await roadmapAPI.generate(data);
-      const rm = pickRoadmap(res);
-      if (!rm) throw new Error('empty roadmap');
-      setRoadmap(rm);
-      setView('roadmap');
-      toast.success('Roadmap generated successfully!');
-    } catch (err) {
-      toast.error(err.response?.data?.message || 'Failed to generate roadmap');
-    } finally { setGenerating(false); }
-  };
 
   const handleSaveEdit = async (data) => {
     try {
@@ -530,10 +310,20 @@ export default function RoadmapPage() {
       }
     }
     try {
-      await roadmapAPI.updateNode(newNodes[idx]._id || idx, { status: newStatus });
+      const res = await roadmapAPI.updateNode(newNodes[idx]._id || idx, { status: newStatus });
+      const syncedRm = pickRoadmap(res);
+      if (syncedRm) setRoadmap(syncedRm);
+      nbaAPI.get().then(({ data }) => setNba(data?.data?.nextBestAction || null)).catch(() => {});
     } catch (err) {
       toast.error('Failed to update status');
     }
+  };
+
+  const handleWizardComplete = (rm) => {
+    setRoadmap(rm);
+    setShowWizardModal(false);
+    setView('roadmap');
+    nbaAPI.get().then(({ data }) => setNba(data?.data?.nextBestAction || null)).catch(() => {});
   };
 
   if (view === 'loading') {
@@ -550,7 +340,14 @@ export default function RoadmapPage() {
   if (view === 'form') {
     return (
       <div className="min-h-screen bg-white py-8 px-4">
-        <GenerateForm onGenerate={handleGenerate} loading={generating} />
+        <div className="max-w-4xl mx-auto space-y-6">
+          <BackButton to="/dashboard" label="Back to Dashboard" />
+          <RoadmapWizard
+            profile={profile}
+            mode="create"
+            onSuccess={handleWizardComplete}
+          />
+        </div>
       </div>
     );
   }
@@ -577,6 +374,16 @@ export default function RoadmapPage() {
       `}</style>
       {showMilestone && <MilestonePopup milestone={showMilestone} />}
       {showDelete && <DeleteModal onConfirm={handleDelete} onCancel={() => setShowDelete(false)} />}
+      {showWizardModal && (
+        <RoadmapWizard
+          isModal
+          profile={profile}
+          existingRoadmap={roadmap}
+          mode="regenerate"
+          onSuccess={handleWizardComplete}
+          onCancel={() => setShowWizardModal(false)}
+        />
+      )}
       <div className="max-w-4xl mx-auto space-y-6">
         <BackButton to="/dashboard" label="Back to Dashboard" />
 
@@ -592,7 +399,11 @@ export default function RoadmapPage() {
                 <h1 className="text-3xl lg:text-4xl font-extrabold mb-2 tracking-tight text-zinc-900">{roadmap?.title || 'Your Roadmap'}</h1>
                 <p className="text-zinc-600 text-sm max-w-lg">{roadmap?.description || 'Your personalized career roadmap'}</p>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 flex-wrap">
+                <button onClick={() => setShowWizardModal(true)}
+                  className="bg-emerald-600 text-white px-4 py-2 rounded-xl text-sm font-bold hover:bg-emerald-700 transition-all shadow-xs">
+                  {'\u21BB'} Update via Wizard
+                </button>
                 <button onClick={() => setEditMode(true)}
                   className="bg-white border border-zinc-200 text-zinc-700 px-4 py-2 rounded-xl text-sm font-bold hover:bg-zinc-50 hover:text-zinc-900 transition-all shadow-xs">
                   {'\u2699\uFE0F'} Edit
@@ -603,6 +414,11 @@ export default function RoadmapPage() {
                 </button>
               </div>
             </div>
+            {(roadmap?.isEstimateDisclaimerShown !== false) && (
+              <div className="mt-4 bg-amber-50/90 border border-amber-200 rounded-xl px-4 py-2 text-xs text-amber-900">
+                <strong>Estimate — not a guarantee:</strong> {roadmap?.disclaimer || ESTIMATE_DISCLAIMER_TEXT}
+              </div>
+            )}
           </div>
         </div>
 
@@ -625,6 +441,46 @@ export default function RoadmapPage() {
           </div>
         </div>
 
+        {/* Phase 2 Unified View Tabs */}
+        <div className="bg-white rounded-2xl border border-zinc-200 p-2 flex gap-2 overflow-x-auto scrollbar-hide shadow-xs">
+          {[
+            { id: 'steps', label: `Steps (${nodes.length})` },
+            { id: 'stages', label: `Stages & Syllabus (${roadmap?.stages?.length || 0})` },
+            { id: 'plans', label: 'Plan A / B / C' },
+            { id: 'timetable', label: 'Study Timetable' },
+            { id: 'nba', label: 'Next Best Action' },
+            { id: 'tools', label: 'What-If & Eligibility' },
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`px-4 py-2 rounded-xl text-xs sm:text-sm font-bold whitespace-nowrap transition-all ${
+                activeTab === tab.id
+                  ? 'bg-emerald-600 text-white shadow-xs'
+                  : 'text-zinc-600 hover:text-zinc-900 hover:bg-zinc-100'
+              }`}
+            >
+              {tab.label}
+            </button>
+          ))}
+        </div>
+
+        {activeTab === 'stages' && <RoadmapStagesView stages={roadmap?.stages || []} />}
+        {activeTab === 'plans' && (
+          <PlanAlternativesPanel planAlternatives={roadmap?.planAlternatives} disclaimer={roadmap?.disclaimer} />
+        )}
+        {activeTab === 'timetable' && <StudyTimetableView timetable={roadmap?.studyTimetable || []} />}
+        {activeTab === 'nba' && <NextBestActionPanel nba={nba} onUpdate={setNba} />}
+        {activeTab === 'tools' && (
+          <div className="space-y-6">
+            <WhatIfSimulatorCard defaultCareer={roadmap?.goalInput?.desiredCareer || ''} />
+            <EligibilityCheckerCard />
+          </div>
+        )}
+
+        {activeTab === 'steps' && (
+        <>
         <div className="bg-zinc-50 rounded-2xl border border-zinc-200 p-2 flex gap-2 overflow-x-auto scrollbar-hide">
           {['all', 'pending', 'in_progress', 'completed'].map(f => (
             <button key={f} onClick={() => setFilter(f)}
@@ -689,10 +545,32 @@ export default function RoadmapPage() {
                   {isExpanded && (
                     <div className="mt-4 space-y-3 border-t border-zinc-100 pt-4">
                       {node.description && <p className="text-zinc-700 text-sm whitespace-pre-line">{node.description}</p>}
+                      {node.whyThis && (
+                        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
+                          <p className="text-emerald-800 text-xs font-bold mb-0.5">Why Recommended</p>
+                          <p className="text-emerald-950 text-xs">{node.whyThis}</p>
+                        </div>
+                      )}
                       {node.tips && (
                         <div className="bg-amber-50 border border-amber-200 rounded-xl p-3">
                           <p className="text-amber-700 text-xs font-bold mb-1">{'\uD83D\uDCA1'} Pro Tips</p>
                           <p className="text-amber-900/80 text-xs">{node.tips}</p>
+                        </div>
+                      )}
+                      {node.resources?.length > 0 && (
+                        <div className="flex flex-wrap gap-2">
+                          {node.resources.map((res, rIdx) => (
+                            res.url ? (
+                              <a key={rIdx} href={res.url} target="_blank" rel="noreferrer"
+                                className="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2.5 py-1 rounded-lg hover:bg-emerald-100">
+                                {res.title} ↗
+                              </a>
+                            ) : (
+                              <span key={rIdx} className="text-xs font-semibold text-zinc-700 bg-zinc-100 border border-zinc-200 px-2.5 py-1 rounded-lg">
+                                {res.title}
+                              </span>
+                            )
+                          ))}
                         </div>
                       )}
                       <div className="flex gap-2 flex-wrap">
@@ -722,6 +600,8 @@ export default function RoadmapPage() {
             );
           })}
         </div>
+        </>
+        )}
       </div>
     </div>
   );

@@ -3,6 +3,9 @@ import { Link } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { careerAPI } from '../../api/career';
 import BackButton from '../../components/common/BackButton';
+import WhatIfSimulatorCard from '../../components/career/WhatIfSimulatorCard';
+import EligibilityCheckerCard from '../../components/career/EligibilityCheckerCard';
+import { ESTIMATE_DISCLAIMER_TEXT } from '../../utils/phase2Helpers';
 
 export default function RecommendationsPage() {
   const [recs, setRecs] = useState(null);
@@ -53,6 +56,9 @@ export default function RecommendationsPage() {
           {refreshing ? 'Updating...' : 'Refresh from Profile'}
         </button>
       </div>
+      <div className="bg-amber-50 border border-amber-200 rounded-2xl px-4 py-3 text-xs text-amber-900">
+        <strong>Estimate — not a guarantee:</strong> {ESTIMATE_DISCLAIMER_TEXT}
+      </div>
       <div className="grid md:grid-cols-3 gap-4">
         {[recs.planA, recs.planB, recs.planC].filter(Boolean).map((plan, i) => (
           <div key={i} className="bg-white border border-zinc-200 rounded-2xl p-6 shadow-xs hover:border-emerald-400 hover:shadow-md transition-all">
@@ -60,7 +66,7 @@ export default function RecommendationsPage() {
               <span className={`text-xs font-bold px-2.5 py-0.5 rounded-full border ${i === 0 ? 'bg-emerald-50 text-emerald-700 border-emerald-200' : i === 1 ? 'bg-amber-50 text-amber-700 border-amber-200' : 'bg-teal-50 text-teal-700 border-teal-200'}`}>
                 Plan {String.fromCharCode(65 + i)}
               </span>
-              <span className="text-lg font-extrabold text-emerald-700">{plan.fitScores?.overall || 0}%</span>
+              <span className="text-sm font-extrabold text-emerald-700">{plan.fitScores?.overall || 0}% Est. Match</span>
             </div>
             <h3 className="text-base font-bold text-zinc-900 mb-1">{plan.career?.title}</h3>
             <p className="text-xs text-zinc-600 mb-4 leading-relaxed">{plan.reasoning}</p>
@@ -69,6 +75,10 @@ export default function RecommendationsPage() {
             )}
           </div>
         ))}
+      </div>
+      <div className="grid lg:grid-cols-2 gap-6 pt-2">
+        <WhatIfSimulatorCard defaultCareer={recs?.planA?.career?.slug || ''} />
+        <EligibilityCheckerCard />
       </div>
     </div>
   );

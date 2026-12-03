@@ -2,6 +2,10 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../hooks/useAuth';
 import api from '../../api/axios';
+import { nbaAPI } from '../../api/roadmap';
+import RoadmapWizard from '../../components/roadmap/RoadmapWizard';
+import NextBestActionPanel from '../../components/roadmap/NextBestActionPanel';
+import { ESTIMATE_DISCLAIMER_TEXT } from '../../utils/phase2Helpers';
 
 /* ─── Animated Counter ─── */
 function AnimCounter({ end, duration = 2000, suffix = '', prefix = '' }) {
@@ -128,6 +132,7 @@ export default function StudentDashboard() {
   const [loading, setLoading] = useState(true);
   const [activeFeature, setActiveFeature] = useState(0);
   const [currentTime, setCurrentTime] = useState(new Date());
+  const [showWizardModal, setShowWizardModal] = useState(false);
 
   useEffect(() => {
     const t = setInterval(() => setCurrentTime(new Date()), 60000);
@@ -185,8 +190,27 @@ export default function StudentDashboard() {
     { icon: '💼', label: 'Readiness', desc: 'Projects & internships', to: '/dashboard/career-readiness', gradient: 'from-orange-500 to-amber-600' },
   ];
 
+  const handleWizardSuccess = async (newRoadmap) => {
+    setShowWizardModal(false);
+    setData((prev) => ({ ...(prev || {}), roadmap: newRoadmap }));
+    try {
+      const { data: nbaRes } = await nbaAPI.get();
+      setData((prev) => ({ ...(prev || {}), nba: nbaRes?.data?.nextBestAction || prev?.nba }));
+    } catch {}
+  };
+
   return (
     <>
+      {showWizardModal && (
+        <RoadmapWizard
+          isModal
+          profile={data?.profile}
+          existingRoadmap={data?.roadmap}
+          mode={data?.roadmap ? 'regenerate' : 'create'}
+          onSuccess={handleWizardSuccess}
+          onCancel={() => setShowWizardModal(false)}
+        />
+      )}
       <div className="space-y-6 max-w-[1400px] relative">
         {/* ═══ GREETING HERO ═══ */}
         <div className="relative overflow-hidden rounded-3xl p-6 sm:p-8 lg:p-10 border border-emerald-200/80 bg-gradient-to-br from-emerald-50/80 via-white to-amber-50/40 shadow-xs">
@@ -209,9 +233,16 @@ export default function StudentDashboard() {
             </div>
 
             <div className="flex gap-2.5 flex-wrap">
+              <button
+                type="button"
+                onClick={() => setShowWizardModal(true)}
+                className="px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-700 hover:to-teal-700 shadow-xs transition-all"
+              >
+                {data?.roadmap ? '↻ Update My Roadmap' : '🚀 Create My Roadmap'}
+              </button>
               {!data?.profile?.onboardingCompleted && (
                 <Link to="/dashboard/onboarding"
-                  className="px-5 py-2.5 rounded-xl font-bold text-sm text-white bg-emerald-600 hover:bg-emerald-700 shadow-xs transition-all">
+                  className="px-5 py-2.5 rounded-xl font-bold text-sm text-emerald-800 bg-emerald-50 border border-emerald-200 hover:bg-emerald-100 shadow-xs transition-all">
                   Complete Profile →
                 </Link>
               )}
@@ -289,12 +320,13 @@ export default function StudentDashboard() {
                 <div className="relative overflow-hidden rounded-2xl p-5 sm:p-6 bg-emerald-50/70 border border-emerald-200">
                   <div className="relative z-10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
                     <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-2">
+                      <div className="flex items-center gap-2 mb-2 flex-wrap">
                         <span className="text-xs font-bold text-emerald-800 bg-white border border-emerald-200 px-2.5 py-0.5 rounded-full">Plan A</span>
-                        <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">{data.recs.planA.fitScores?.overall || 0}% Match</span>
+                        <span className="text-xs font-bold text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-0.5 rounded-full">{data.recs.planA.fitScores?.overall || 0}% Estimated Match</span>
                       </div>
                       <h3 className="text-xl sm:text-2xl font-extrabold text-zinc-900 mb-2">{data.recs.planA.career.title}</h3>
                       <p className="text-sm text-zinc-600 leading-relaxed line-clamp-2">{data.recs.planA.reasoning}</p>
+                      <p className="text-[11px] text-amber-800 mt-2">{ESTIMATE_DISCLAIMER_TEXT}</p>
                     </div>
                     <Link to={`/dashboard/careers/${data.recs.planA.career.slug}`}
                       className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white font-bold text-sm hover:bg-emerald-700 transition-all whitespace-nowrap">
@@ -377,13 +409,28 @@ export default function StudentDashboard() {
               ) : (
                 <div className="text-center py-8">
                   <span className="text-5xl block mb-3">🗺️</span>
-                  <p className="text-zinc-500 text-sm mb-4">Create your personalized career roadmap</p>
-                  <Link to="/dashboard/roadmap" className="inline-block bg-emerald-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-emerald-700 transition-all">
-                    Create Roadmap →
-                  </Link>
+                  <p className="text-zinc-500 text-sm mb-4">Create your personalized career &amp; study roadmap with stages, Plan A/B/C &amp; timetable</p>
+                  <div className="flex items-center justify-center gap-3 flex-wrap">
+                    <button
+                      type="button"
+                      onClick={() => setShowWizardModal(true)}
+                      className="inline-block bg-emerald-600 text-white px-6 py-3 rounded-xl font-bold text-sm hover:bg-emerald-700 transition-all"
+                    >
+                      Create My Roadmap →
+                    </button>
+                    <Link to="/dashboard/roadmap" className="inline-block bg-zinc-100 text-zinc-700 px-5 py-3 rounded-xl font-bold text-sm hover:bg-zinc-200 transition-all">
+                      Open Roadmap Page
+                    </Link>
+                  </div>
                 </div>
               )}
             </Glass>
+
+            {/* Next Best Action Engine */}
+            <NextBestActionPanel
+              nba={data?.nba}
+              onUpdate={(nextNba) => setData((prev) => ({ ...(prev || {}), nba: nextNba }))}
+            />
 
             {/* Activity Feed */}
             <Glass delay={400} className="p-6 sm:p-8">

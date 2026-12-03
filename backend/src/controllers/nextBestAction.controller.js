@@ -3,16 +3,25 @@ import StudentProfile from '../models/StudentProfile.js';
 import Roadmap from '../models/Roadmap.js';
 
 // Enhanced Synthesis Engine for Next Best Action (System 2)
-export async function buildOrGetNextBestActions(userId) {
+export async function buildOrGetNextBestActions(userId, { forceRefresh = false } = {}) {
   let nba = await NextBestAction.findOne({ student: userId });
-  if (nba && nba.actions && nba.actions.length > 0) return nba;
-
   const profile = await StudentProfile.findOne({ user: userId });
   const roadmap = await Roadmap.findOne({ student: userId });
-  const actions = [];
-
-  // Factor 1: Profile Completeness
   const completeness = profile?.profileCompleteness || 0;
+  const currentProgress = roadmap?.overallProgress || 0;
+
+  if (
+    !forceRefresh &&
+    nba &&
+    nba.actions &&
+    nba.actions.length > 0 &&
+    nba.profileCompleteness === completeness &&
+    nba.roadmapProgress === currentProgress
+  ) {
+    return nba;
+  }
+
+  const actions = [];
   if (completeness < 70) {
     actions.push({
       type: 'profile',
@@ -37,7 +46,7 @@ export async function buildOrGetNextBestActions(userId) {
     });
   } else {
     // Check pending roadmap steps
-    const nextPendingNode = roadmap.nodes.find(n => n.status === 'pending' || n.status === 'in_progress');
+    const nextPendingNode = (roadmap.nodes || []).find(n => n.status === 'pending' || n.status === 'in_progress');
     if (nextPendingNode) {
       actions.push({
         type: 'lesson',
@@ -74,13 +83,19 @@ export async function buildOrGetNextBestActions(userId) {
     nba = await NextBestAction.create({
       student: userId,
       actions,
+      lastAnalyzedAt: new Date(),
       profileCompleteness: completeness,
-      roadmapProgress: roadmap?.overallProgress || 0,
+      roadmapProgress: currentProgress,
     });
   } else {
-    nba.actions = actions;
+    const prevStatusMap = new Map((nba.actions || []).map(a => [a.title, a.status]));
+    nba.actions = actions.map(a => ({
+      ...a,
+      status: prevStatusMap.get(a.title) || a.status,
+    }));
+    nba.lastAnalyzedAt = new Date();
     nba.profileCompleteness = completeness;
-    nba.roadmapProgress = roadmap?.overallProgress || 0;
+    nba.roadmapProgress = currentProgress;
     await nba.save();
   }
 
@@ -96,20 +111,23 @@ export const getNextBestActions = async (req, res, next) => {
 
 export const refreshNextBestActions = async (req, res, next) => {
   try {
-    await NextBestAction.deleteMany({ student: req.user._id });
-    const nba = await buildOrGetNextBestActions(req.user._id);
+    const nba = await buildOrGetNextBestActions(req.user._id, { forceRefresh: true });
     res.status(200).json({ success: true, data: { nextBestAction: nba } });
   } catch (error) { next(error); }
 };
 
 export const dismissAction = async (req, res, next) => {
   try {
-    const { actionIndex } = req.params;
-    const nba = await NextBestAction.findOne({ student: req.user._id });
-    if (nba && nba.actions && nba.actions[actionIndex]) {
-      nba.actions[actionIndex].status = 'dismissed';
-      await nba.save();
+    const idx = Number.parseInt(req.params.actionIndex, 10);
+    if (Number.isNaN(idx) || idx < 0 || String(idx) !== String(req.params.actionIndex).trim()) {
+      return res.status(400).json({ success: false, message: 'Invalid action index' });
     }
+    const nba = await NextBestAction.findOne({ student: req.user._id });
+    if (!nba || !nba.actions || !nba.actions[idx]) {
+      return res.status(404).json({ success: false, message: 'Action not found' });
+    }
+    nba.actions[idx].status = 'dismissed';
+    await nba.save();
     res.status(200).json({ success: true, message: 'Action dismissed' });
   } catch (error) { next(error); }
 };
@@ -122,8 +140,8 @@ export const updateActionStatus = async (req, res, next) => {
     if (status && !validStatuses.includes(status)) {
       return res.status(400).json({ success: false, message: `Invalid status. Must be one of: ${validStatuses.join(', ')}` });
     }
-    const idx = parseInt(actionIndex, 10);
-    if (isNaN(idx) || idx < 0) {
+    const idx = Number.parseInt(actionIndex, 10);
+    if (Number.isNaN(idx) || idx < 0 || String(idx) !== String(actionIndex).trim()) {
       return res.status(400).json({ success: false, message: 'Invalid action index' });
     }
     const nba = await NextBestAction.findOne({ student: req.user._id });

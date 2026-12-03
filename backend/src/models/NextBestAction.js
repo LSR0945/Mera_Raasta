@@ -9,7 +9,7 @@ const actionSchema = new mongoose.Schema(
     description: String,
     priority: { type: String, enum: ['low', 'medium', 'high'] },
     reason: String,
-    status: { type: String, enum: ['pending', 'completed', 'dismissed'], default: 'pending' },
+    status: { type: String, enum: ['pending', 'in_progress', 'completed', 'dismissed'], default: 'pending' },
     dueDate: Date,
   },
   { _id: false }

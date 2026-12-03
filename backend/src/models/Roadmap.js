@@ -114,22 +114,25 @@ const RoadmapSchema = new mongoose.Schema({
     planA: {
       title: String,
       summary: String,
+      whyRecommended: String,
       eligibilityStatus: String,
-      estimatedCostInr: Number,
+      estimatedCostInr: { type: Number, default: null },
       timelineMonths: Number,
     },
     planB: {
       title: String,
       summary: String,
+      whyRecommended: String,
       eligibilityStatus: String,
-      estimatedCostInr: Number,
+      estimatedCostInr: { type: Number, default: null },
       timelineMonths: Number,
     },
     planC: {
       title: String,
       summary: String,
+      whyRecommended: String,
       eligibilityStatus: String,
-      estimatedCostInr: Number,
+      estimatedCostInr: { type: Number, default: null },
       timelineMonths: Number,
     },
   },
@@ -137,6 +140,10 @@ const RoadmapSchema = new mongoose.Schema({
   studyTimetable: { type: [TimetableDaySchema], default: [] },
 
   isEstimateDisclaimerShown: { type: Boolean, default: true },
+  disclaimer: {
+    type: String,
+    default: 'Estimate only — not a guarantee of admission, rank, or employment.',
+  },
   teacherRecsGeneratedAt: Date,
 }, { timestamps: true });
 

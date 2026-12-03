@@ -3,6 +3,7 @@ import Roadmap from '../models/Roadmap.js';
 import Career from '../models/Career.js';
 import StudentProfile from '../models/StudentProfile.js';
 import { logActivity } from './activity.controller.js';
+import { AppError, escapeRegex } from '../utils/helpers.js';
 import { geminiCompleteAttempt, hasUsableGeminiKey } from '../utils/geminiPool.js';
 
 // ═══ CAREER ROADMAPS — Har career ke liye alag roadmap ═══
@@ -698,6 +699,11 @@ export const getMyRoadmap = async (req, res, next) => {
       if (profile && profile.interests && profile.interests.length > 0 && profile.onboardingCompleted) {
         roadmap = await generateAutoRoadmap(req.user._id, profile);
       }
+    } else if (roadmap.nodes?.length > 0 && (!roadmap.stages || roadmap.stages.length === 0)) {
+      roadmap.stages = computeStagesFromNodes(roadmap.nodes);
+      try {
+        await Roadmap.updateOne({ _id: roadmap._id }, { $set: { stages: roadmap.stages } });
+      } catch { /* non-fatal lazy backfill */ }
     }
 
     res.status(200).json({ success: true, data: { roadmap } });
@@ -718,6 +724,10 @@ export const getMyRoadmap = async (req, res, next) => {
 export const createRoadmap = async (req, res, next) => {
   try {
     const { careerId } = req.body;
+
+    if (careerId !== undefined && careerId !== null && careerId !== '' && !mongoose.Types.ObjectId.isValid(careerId)) {
+      return res.status(400).json({ success: false, message: 'Invalid careerId' });
+    }
 
     // User ka profile lao
     const profile = await getUserProfile(req.user._id);
@@ -798,6 +808,23 @@ export const updateNodeProgress = async (req, res, next) => {
     const { nodeId } = req.params;
     const { status, progress } = req.body;
 
+    if (!mongoose.Types.ObjectId.isValid(nodeId)) {
+      return res.status(400).json({ success: false, message: 'Invalid nodeId' });
+    }
+
+    const validStatuses = ['pending', 'in_progress', 'completed'];
+    if (status !== undefined && !validStatuses.includes(status)) {
+      return res.status(400).json({ success: false, message: `Invalid status. Must be one of: ${validStatuses.join(', ')}` });
+    }
+
+    let parsedProgress;
+    if (progress !== undefined && progress !== null && progress !== '') {
+      parsedProgress = Number(progress);
+      if (!Number.isFinite(parsedProgress) || parsedProgress < 0 || parsedProgress > 100) {
+        return res.status(400).json({ success: false, message: 'progress must be a number between 0 and 100' });
+      }
+    }
+
     // User ka roadmap dhoondo
     const roadmap = await Roadmap.findOne({ student: req.user._id });
     if (!roadmap) return res.status(404).json({ success: false, message: 'No roadmap found' });
@@ -808,14 +835,20 @@ export const updateNodeProgress = async (req, res, next) => {
 
     // Status aur progress update karo
     node.status = status || node.status;
-    node.progress = progress !== undefined ? progress : node.progress;
+    if (parsedProgress !== undefined) {
+      node.progress = parsedProgress;
+    } else if (node.status === 'completed') {
+      node.progress = 100;
+    } else if (node.status === 'pending') {
+      node.progress = 0;
+    }
 
     // Activity log mein note karo
     logActivity(req.user._id, `Updated step: ${node.title}`, 'roadmap', { step: node.title, status: node.status });
 
     // Overall progress calculate karo — kitne steps complete hue
     const completed = roadmap.nodes.filter(n => n.status === 'completed').length;
-    roadmap.overallProgress = Math.round((completed / roadmap.nodes.length) * 100);
+    roadmap.overallProgress = roadmap.nodes.length ? Math.round((completed / roadmap.nodes.length) * 100) : 0;
 
     // Milestones check karo — kya koi naya milestone pahuncha?
     if (roadmap.milestones) {
@@ -835,13 +868,10 @@ export const updateNodeProgress = async (req, res, next) => {
 
     res.status(200).json({ success: true, message: 'Node updated', data: { roadmap } });
   } catch (error) {
-    // Agar roadmap corrupt hai to delete karo
     if (error.name === 'CastError' || error.name === 'ValidationError') {
-      try {
-        await Roadmap.deleteMany({ student: req.user._id });
-        res.status(400).json({ success: false, message: 'Roadmap was corrupted. Please create a new one.' });
-      } catch { next(error); }
-    } else { next(error); }
+      return res.status(400).json({ success: false, message: error.message || 'Invalid roadmap update' });
+    }
+    next(error);
   }
 };
 
@@ -1043,18 +1073,39 @@ export const updateRoadmap = async (req, res, next) => {
     if (title !== undefined) roadmap.title = title;
     if (description !== undefined) roadmap.description = description;
 
-    if (newNodes && Array.isArray(newNodes)) {
+    if (newNodes !== undefined) {
+      if (!Array.isArray(newNodes)) {
+        return res.status(400).json({ success: false, message: 'nodes must be an array' });
+      }
+      const validStatuses = new Set(['pending', 'in_progress', 'completed']);
+      const validCategories = new Set(['learning', 'project', 'practice', 'interview', 'application', 'milestone']);
+      const validDiffs = new Set(['easy', 'medium', 'hard']);
       const statusMap = {};
       roadmap.nodes.forEach(n => { statusMap[n._id.toString()] = { status: n.status, progress: n.progress }; });
 
+      for (const n of newNodes) {
+        if (!n || typeof n !== 'object' || !String(n.title || '').trim()) {
+          return res.status(400).json({ success: false, message: 'Each roadmap node must have a non-empty title' });
+        }
+      }
+
       roadmap.nodes = newNodes.map((n, i) => {
         const preserved = statusMap[n._id] || { status: 'pending', progress: 0 };
+        const resolvedStatus = validStatuses.has(n.status) ? n.status : preserved.status;
+        const rawProg = n.progress !== undefined ? Number(n.progress) : preserved.progress;
+        const clampedProg = Number.isFinite(rawProg) ? Math.min(100, Math.max(0, rawProg)) : (resolvedStatus === 'completed' ? 100 : 0);
         return {
-          title: n.title, description: n.description || '', type: n.type || 'general',
-          category: n.category || 'learning', status: n.status || preserved.status,
-          progress: n.progress !== undefined ? n.progress : preserved.progress,
-          difficulty: n.difficulty || 'medium', estimatedDuration: n.estimatedDuration || '',
-          resources: n.resources || [], tips: n.tips || '', whyThis: n.whyThis || '',
+          title: String(n.title).trim(),
+          description: n.description || '',
+          type: n.type || 'general',
+          category: validCategories.has(n.category) ? n.category : 'learning',
+          status: resolvedStatus,
+          progress: resolvedStatus === 'completed' && n.progress === undefined ? 100 : clampedProg,
+          difficulty: validDiffs.has(n.difficulty) ? n.difficulty : 'medium',
+          estimatedDuration: n.estimatedDuration || '',
+          resources: Array.isArray(n.resources) ? n.resources : [],
+          tips: n.tips || '',
+          whyThis: n.whyThis || '',
           order: i + 1,
         };
       });
@@ -1071,22 +1122,38 @@ export const updateRoadmap = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
+// ═══ deleteRoadmap — Roadmap reset/delete karo ═══
+// DELETE /roadmap — pura roadmap delete, user naya bana sake
+export const deleteRoadmap = async (req, res, next) => {
+  try {
+    const roadmap = await Roadmap.findOneAndDelete({ student: req.user._id });
+    if (!roadmap) return res.status(404).json({ success: false, message: 'No roadmap found' });
+    logActivity(req.user._id, 'Reset roadmap', 'roadmap', { title: roadmap.title });
+    res.status(200).json({ success: true, message: 'Roadmap deleted. You can now create a new one.' });
+  } catch (error) { next(error); }
+};
+
 // ═══ computeStagesFromNodes (Pure synchronization function: Layer 1 nodes[] -> Layer 2 stages[]) ═══
 export function computeStagesFromNodes(nodes = [], existingStages = []) {
   if (!nodes || nodes.length === 0) return [];
 
-  // Group nodes into stages (e.g. 3-4 nodes per stage, or based on node categories)
-  const stageSize = Math.max(2, Math.ceil(nodes.length / 3));
-  const stagesCount = Math.ceil(nodes.length / stageSize);
+  const sortedNodes = [...nodes].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
+  const stageSize = Math.max(2, Math.ceil(sortedNodes.length / 3));
+  const stagesCount = Math.ceil(sortedNodes.length / stageSize);
   const stages = [];
 
   for (let s = 0; s < stagesCount; s++) {
-    const fromOrder = s * stageSize + 1;
-    const toOrder = Math.min((s + 1) * stageSize, nodes.length);
-    const stageNodes = nodes.filter(n => n.order >= fromOrder && n.order <= toOrder);
+    const startIdx = s * stageSize;
+    const endIdx = Math.min((s + 1) * stageSize, sortedNodes.length);
+    const stageNodes = sortedNodes.slice(startIdx, endIdx);
+    const fromOrder = stageNodes[0]?.order ?? (startIdx + 1);
+    const toOrder = stageNodes[stageNodes.length - 1]?.order ?? endIdx;
 
-    // Calculate stage status & progress from nodes
-    const totalProgress = stageNodes.reduce((acc, n) => acc + (n.progress || 0), 0);
+    // Normalize completed nodes to 100% when progress was omitted
+    const totalProgress = stageNodes.reduce(
+      (acc, n) => acc + (n.status === 'completed' ? 100 : (Number(n.progress) || 0)),
+      0
+    );
     const avgProgress = stageNodes.length ? Math.round(totalProgress / stageNodes.length) : 0;
     const allCompleted = stageNodes.length > 0 && stageNodes.every(n => n.status === 'completed');
     const anyInProgress = stageNodes.some(n => n.status === 'in_progress' || (n.progress > 0 && n.progress < 100));
@@ -1095,10 +1162,15 @@ export function computeStagesFromNodes(nodes = [], existingStages = []) {
     if (allCompleted) status = 'completed';
     else if (anyInProgress || avgProgress > 0) status = 'in_progress';
 
+    const existingStage = (existingStages || []).find(st => st.stageIndex === s + 1);
+    const existingSubjectMap = new Map(
+      (existingStage?.subjects || []).map(sub => [String(sub.name || '').toLowerCase(), sub])
+    );
+
     // Extract subjects and topics from node titles and descriptions
     const subjectsMap = {};
     stageNodes.forEach(node => {
-      const titleWords = node.title.split(/[:\-\(\)]/)[0].trim();
+      const titleWords = String(node.title || '').split(/[:\-\(\)]/)[0].trim();
       const subjectName = titleWords || 'Core Curriculum';
       if (!subjectsMap[subjectName]) {
         subjectsMap[subjectName] = new Set();
@@ -1110,13 +1182,16 @@ export function computeStagesFromNodes(nodes = [], existingStages = []) {
       }
     });
 
-    const subjects = Object.entries(subjectsMap).map(([name, topicsSet]) => ({
-      name,
-      topics: Array.from(topicsSet).slice(0, 5),
-      linkedLmsCourseIds: [],
-      linkedQuizIds: [],
-      recommendedTeacherProfileIds: [],
-    }));
+    const subjects = Object.entries(subjectsMap).map(([name, topicsSet]) => {
+      const prev = existingSubjectMap.get(name.toLowerCase());
+      return {
+        name,
+        topics: Array.from(topicsSet).slice(0, 5),
+        linkedLmsCourseIds: prev?.linkedLmsCourseIds || [],
+        linkedQuizIds: prev?.linkedQuizIds || [],
+        recommendedTeacherProfileIds: prev?.recommendedTeacherProfileIds || [],
+      };
+    });
 
     const stageTitles = [
       'Foundations & Core Prerequisites',
@@ -1142,99 +1217,258 @@ export function computeStagesFromNodes(nodes = [], existingStages = []) {
 }
 
 // ═══ generateDefaultStudyTimetable ═══
-export function generateDefaultStudyTimetable(dailyStudyHours = 2, preferredLanguage = 'en') {
+export function generateDefaultStudyTimetable(dailyStudyHours = 2, preferredLanguage = 'en', stageSubjects = []) {
   const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
-  const times = dailyStudyHours >= 3 
-    ? [{ time: '06:00 - 07:30 PM', dur: 90 }, { time: '08:00 - 09:30 PM', dur: 90 }]
-    : [{ time: '07:00 - 08:30 PM', dur: 90 }];
+  const parsedHours = Number(dailyStudyHours);
+  const clampedHours = Number.isFinite(parsedHours) ? Math.min(12, Math.max(1, parsedHours)) : 2;
+  const totalMinutes = Math.round(clampedHours * 60);
 
-  return days.map(day => ({
-    day,
-    slots: times.map((t, i) => ({
-      timeLabel: t.time,
-      subject: i === 0 ? 'Core Subject Learning' : 'Practice & Revision',
-      activityType: i === 0 ? 'theory' : 'practice',
-      durationMin: t.dur,
-    })),
-  }));
+  const slotTemplates = [
+    { timeLabel: '06:00 - 07:30 AM', activityType: 'theory', defaultSubject: 'Core Subject Learning' },
+    { timeLabel: '04:00 - 05:30 PM', activityType: 'practice', defaultSubject: 'Practice & Problem Solving' },
+    { timeLabel: '06:00 - 07:30 PM', activityType: 'revision', defaultSubject: 'Concept Revision' },
+    { timeLabel: '08:00 - 09:30 PM', activityType: 'quiz', defaultSubject: 'Mock Quizzes & Review' },
+  ];
+
+  const subjectNames = Array.isArray(stageSubjects) && stageSubjects.length > 0
+    ? stageSubjects.map(s => (typeof s === 'string' ? s : s?.name)).filter(Boolean)
+    : [];
+
+  return days.map((day, dayIdx) => {
+    let remaining = totalMinutes;
+    const slots = [];
+    let slotIdx = 0;
+
+    while (remaining > 0 && slotIdx < slotTemplates.length) {
+      const durationMin = slotIdx === slotTemplates.length - 1 ? remaining : Math.min(90, remaining);
+      const tpl = slotTemplates[slotIdx];
+      const subject = subjectNames.length > 0
+        ? subjectNames[(dayIdx + slotIdx) % subjectNames.length]
+        : tpl.defaultSubject;
+
+      slots.push({
+        timeLabel: tpl.timeLabel,
+        subject,
+        activityType: day === 'Sunday' && slotIdx === 0 ? 'revision' : tpl.activityType,
+        durationMin,
+      });
+
+      remaining -= durationMin;
+      slotIdx++;
+    }
+
+    return { day, slots };
+  });
+}
+
+function normalizeTargetExams(raw) {
+  const strip = (s) => String(s).replace(/<[^>]+>/g, '').trim();
+  if (Array.isArray(raw)) {
+    return raw.map(strip).filter(Boolean).slice(0, 20);
+  }
+  if (typeof raw === 'string') {
+    return raw.split(',').map(strip).filter(Boolean).slice(0, 20);
+  }
+  return [];
+}
+
+const VALID_WIZARD_LANGS = new Set(['en', 'hi']);
+const VALID_LEARNING_MODES = new Set(['online', 'offline', 'hybrid']);
+const VALID_DEVICES = new Set(['smartphone_only', 'laptop_pc', 'tablet', 'shared_device']);
+
+export async function buildWizardRoadmapData(userId, rawBody = {}, { fallbackGoal = '' } = {}) {
+  const {
+    desiredCareer,
+    desiredCourse,
+    targetExams: rawTargetExams,
+    district,
+    state,
+    willingToRelocate,
+    budgetInr,
+    dailyStudyHours,
+    preferredLanguage,
+    learningMode,
+    deviceAvailability,
+  } = rawBody;
+
+  if (desiredCareer !== undefined && desiredCareer !== null && typeof desiredCareer !== 'string') {
+    throw new AppError('desiredCareer must be a string', 400);
+  }
+  if (desiredCourse !== undefined && desiredCourse !== null && typeof desiredCourse !== 'string') {
+    throw new AppError('desiredCourse must be a string', 400);
+  }
+
+  const profile = await StudentProfile.findOne({ user: userId });
+
+  const cleanCareer = typeof desiredCareer === 'string' ? desiredCareer.trim() : '';
+  const cleanCourse = typeof desiredCourse === 'string' ? desiredCourse.trim() : '';
+  const cleanProfileDream = typeof profile?.careerGoals?.dreamJob === 'string' ? profile.careerGoals.dreamJob.trim() : '';
+  const cleanFallback = typeof fallbackGoal === 'string' ? fallbackGoal.trim() : '';
+  const goal = cleanCareer || cleanCourse || cleanProfileDream || cleanFallback;
+
+  if (!goal) {
+    throw new AppError('Please provide your desired career or course goal to generate a roadmap.', 400);
+  }
+
+  const resolvedLang = preferredLanguage || profile?.preferredLanguage || 'en';
+  if (!VALID_WIZARD_LANGS.has(resolvedLang)) {
+    throw new AppError('preferredLanguage must be en or hi', 400);
+  }
+
+  const resolvedMode = learningMode || profile?.learningModePreference || 'hybrid';
+  if (!VALID_LEARNING_MODES.has(resolvedMode)) {
+    throw new AppError('learningMode must be online, offline, or hybrid', 400);
+  }
+
+  const resolvedDevice = deviceAvailability || profile?.deviceAvailability || 'smartphone_only';
+  if (!VALID_DEVICES.has(resolvedDevice)) {
+    throw new AppError('deviceAvailability must be smartphone_only, laptop_pc, tablet, or shared_device', 400);
+  }
+
+  let clampedHours = profile?.studyHoursPerDay || 2;
+  if (dailyStudyHours !== undefined && dailyStudyHours !== null && dailyStudyHours !== '') {
+    const parsedHours = Number(dailyStudyHours);
+    if (!Number.isFinite(parsedHours) || parsedHours < 1 || parsedHours > 16) {
+      throw new AppError('dailyStudyHours must be a number between 1 and 16', 400);
+    }
+    clampedHours = parsedHours;
+  }
+
+  const budgetProvided = budgetInr !== undefined && budgetInr !== null && budgetInr !== '';
+  let clampedBudget = null;
+  if (budgetProvided) {
+    const parsedBudget = Number(budgetInr);
+    if (!Number.isFinite(parsedBudget) || parsedBudget < 0) {
+      throw new AppError('budgetInr must be a non-negative number', 400);
+    }
+    clampedBudget = parsedBudget;
+  }
+
+  const targetExams = normalizeTargetExams(rawTargetExams);
+  const educationLevel = profile?.educationLevel || 'not_specified';
+
+  const careerDoc = await Career.findOne({
+    $or: [
+      { title: new RegExp(`^${escapeRegex(goal)}$`, 'i') },
+      { slug: goal.toLowerCase().replace(/[^a-z0-9]+/g, '-') },
+    ],
+  });
+
+  let nodes = [];
+  const slug = careerDoc?.slug || goal.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+  if (CAREER_ROADMAPS[slug]) {
+    nodes = CAREER_ROADMAPS[slug](profile || {});
+  } else {
+    nodes = [
+      {
+        title: `Step 1: ${goal} Academic Foundation`,
+        description: `Focus on fundamental subjects for ${goal} at ${educationLevel} level.`,
+        type: 'education', category: 'learning', difficulty: 'medium', estimatedDuration: '3 months',
+        resources: [{ title: 'Official Curriculum / NCERT', url: 'https://ncert.nic.in', type: 'free' }],
+        tips: 'Build strong conceptual clarity before moving to complex topics.',
+        whyThis: 'Essential prerequisite for competitive success.',
+        order: 1,
+      },
+      {
+        title: `Step 2: Core Subject Proficiency & Syllabus Coverage`,
+        description: `Cover all key chapters and standard reference materials for target exams: ${targetExams.join(', ') || 'Standard Boards'}.`,
+        type: 'skill', category: 'practice', difficulty: 'medium', estimatedDuration: '4 months',
+        resources: [{ title: 'Practice Modules & Mock Quizzes', url: '', type: 'free' }],
+        tips: 'Dedicate at least 90 minutes daily to numericals and problem-solving.',
+        whyThis: 'Deep domain mastery is required to qualify entrance stages.',
+        order: 2,
+      },
+      {
+        title: `Step 3: Mock Tests & Revision Cycles`,
+        description: `Solve 10+ previous year question papers and identify weak topics.`,
+        type: 'practice', category: 'practice', difficulty: 'hard', estimatedDuration: '2 months',
+        resources: [{ title: 'Previous Year Papers', url: '', type: 'free' }],
+        tips: 'Analyze every mock test error within 24 hours of completing it.',
+        whyThis: 'Time management and accuracy under pressure are key.',
+        order: 3,
+      },
+      {
+        title: `Step 4: Entrance Application & Final Preparation`,
+        description: `Track application deadlines and take timed grand tests.`,
+        type: 'application', category: 'milestone', difficulty: 'medium', estimatedDuration: '1 month',
+        resources: [{ title: 'Application Portal', url: '', type: 'platform' }],
+        tips: 'Keep all required certificates and identification documents organized.',
+        whyThis: 'Smooth transition to desired course enrollment.',
+        order: 4,
+      },
+    ];
+  }
+
+  const stages = computeStagesFromNodes(nodes);
+  const allStageSubjects = stages.flatMap(st => st.subjects || []);
+  const studyTimetable = generateDefaultStudyTimetable(clampedHours, resolvedLang, allStageSubjects);
+
+  const planAlternatives = {
+    planA: {
+      title: `Primary Path: Top Tier Institutes via ${targetExams[0] || 'Standard Entrance'}`,
+      summary: `Full focus on primary entrance exams with top rank target.`,
+      whyRecommended: `Matches your primary goal (${goal}) with ${clampedHours} hrs/day study commitment.`,
+      eligibilityStatus: 'estimated',
+      estimatedCostInr: clampedBudget,
+      timelineMonths: 12,
+    },
+    planB: {
+      title: `Alternative Path: State Universities & Central Colleges`,
+      summary: `Strong second-option colleges with lower cutoffs and affordable fees.`,
+      whyRecommended: `Provides balanced backup admission options in ${state ? state : 'state/central institutions'} without losing academic momentum.`,
+      eligibilityStatus: 'estimated',
+      estimatedCostInr: clampedBudget !== null ? Math.round(clampedBudget * 0.6) : null,
+      timelineMonths: 12,
+    },
+    planC: {
+      title: `Backup / Vocational Fast-Track`,
+      summary: `Direct admission or diploma route with practical certifications.`,
+      whyRecommended: `Low-risk practical fallback focused on employable skills and faster entry.`,
+      eligibilityStatus: 'estimated',
+      estimatedCostInr: clampedBudget !== null ? Math.round(clampedBudget * 0.4) : null,
+      timelineMonths: 6,
+    },
+  };
+
+  return {
+    goal,
+    educationLevel,
+    career: careerDoc?._id || null,
+    title: `Path to ${goal}`,
+    description: `Comprehensive roadmap for ${goal}${educationLevel !== 'not_specified' ? ` tailored to ${educationLevel} student` : ''}. (Estimate — not a guarantee)`,
+    nodes,
+    userProfile: {
+      educationLevel: profile?.educationLevel || '',
+      skills: profile?.skills?.map(s => s.name) || [],
+      interests: profile?.interests || [],
+      budget: profile?.budget || '',
+    },
+    goalInput: {
+      desiredCareer: cleanCareer || undefined,
+      desiredCourse: cleanCourse || undefined,
+      targetExams,
+      district: typeof district === 'string' ? district.trim() : undefined,
+      state: typeof state === 'string' ? state.trim() : undefined,
+      willingToRelocate: willingToRelocate !== undefined ? Boolean(willingToRelocate) : undefined,
+      budgetInr: clampedBudget ?? undefined,
+      dailyStudyHours: clampedHours,
+      preferredLanguage: resolvedLang,
+      learningMode: resolvedMode,
+      deviceAvailability: resolvedDevice,
+    },
+    planAlternatives,
+    stages,
+    studyTimetable,
+    isEstimateDisclaimerShown: true,
+    disclaimer: 'Estimate only — not a guarantee of admission, rank, or employment.',
+  };
 }
 
 // ═══ generateFromWizard (System 10 Enhanced Roadmap Wizard) ═══
 // POST /roadmap/wizard
 export const generateFromWizard = async (req, res, next) => {
   try {
-    const {
-      desiredCareer,
-      desiredCourse,
-      targetExams = [],
-      district,
-      state,
-      willingToRelocate,
-      budgetInr,
-      dailyStudyHours = 2,
-      preferredLanguage = 'en',
-      learningMode = 'hybrid',
-      deviceAvailability = 'smartphone_only',
-    } = req.body;
-
-    const goal = desiredCareer || desiredCourse || 'Professional Career';
-    const profile = await StudentProfile.findOne({ user: req.user._id });
-    const educationLevel = profile?.educationLevel || '12th';
-
-    // Find career matching if available
-    const careerDoc = await Career.findOne({
-      $or: [
-        { title: new RegExp(`^${goal.trim()}$`, 'i') },
-        { slug: goal.toLowerCase().replace(/[^a-z0-9]+/g, '-') },
-      ],
-    });
-
-    // Check predefined templates or fallback
-    let nodes = [];
-    const slug = careerDoc?.slug || goal.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-    if (CAREER_ROADMAPS[slug]) {
-      nodes = CAREER_ROADMAPS[slug](profile || {});
-    } else {
-      nodes = [
-        {
-          title: `Step 1: ${goal} Academic Foundation`,
-          description: `Focus on fundamental subjects for ${goal} at ${educationLevel} level.`,
-          type: 'education', category: 'learning', difficulty: 'medium', estimatedDuration: '3 months',
-          resources: [{ title: 'Official Curriculum / NCERT', url: 'https://ncert.nic.in', type: 'free' }],
-          tips: 'Build strong conceptual clarity before moving to complex topics.',
-          whyThis: 'Essential prerequisite for competitive success.',
-          order: 1,
-        },
-        {
-          title: `Step 2: Core Subject Proficiency & Syllabus Coverage`,
-          description: `Cover all key chapters and standard reference materials for target exams: ${targetExams.join(', ') || 'Standard Boards'}.`,
-          type: 'skill', category: 'practice', difficulty: 'medium', estimatedDuration: '4 months',
-          resources: [{ title: 'Practice Modules & Mock Quizzes', url: '', type: 'free' }],
-          tips: 'Dedicate at least 90 minutes daily to numericals and problem-solving.',
-          whyThis: 'Deep domain mastery is required to qualify entrance stages.',
-          order: 2,
-        },
-        {
-          title: `Step 3: Mock Tests & Revision Cycles`,
-          description: `Solve 10+ previous year question papers and identify weak topics.`,
-          type: 'practice', category: 'practice', difficulty: 'hard', estimatedDuration: '2 months',
-          resources: [{ title: 'Previous Year Papers', url: '', type: 'free' }],
-          tips: 'Analyze every mock test error within 24 hours of completing it.',
-          whyThis: 'Time management and accuracy under pressure are key.',
-          order: 3,
-        },
-        {
-          title: `Step 4: Entrance Application & Final Preparation`,
-          description: `Track application deadlines and take timed grand tests.`,
-          type: 'application', category: 'milestone', difficulty: 'medium', estimatedDuration: '1 month',
-          resources: [{ title: 'Application Portal', url: '', type: 'platform' }],
-          tips: 'Keep all required certificates and identification documents organized.',
-          whyThis: 'Smooth transition to desired course enrollment.',
-          order: 4,
-        },
-      ];
-    }
-
+    const payload = await buildWizardRoadmapData(req.user._id, req.body);
     const milestones = [
       { percent: 25, reached: false },
       { percent: 50, reached: false },
@@ -1242,81 +1476,41 @@ export const generateFromWizard = async (req, res, next) => {
       { percent: 100, reached: false },
     ];
 
-    const stages = computeStagesFromNodes(nodes);
-    const studyTimetable = generateDefaultStudyTimetable(Number(dailyStudyHours) || 2, preferredLanguage);
-
-    const planAlternatives = {
-      planA: {
-        title: `Primary Path: Top Tier Institutes via ${targetExams[0] || 'Standard Entrance'}`,
-        summary: `Full focus on primary entrance exams with top rank target.`,
-        eligibilityStatus: 'eligible',
-        estimatedCostInr: budgetInr ? Number(budgetInr) : 50000,
-        timelineMonths: 12,
+    const roadmap = await Roadmap.findOneAndUpdate(
+      { student: req.user._id },
+      {
+        $set: {
+          student: req.user._id,
+          career: payload.career,
+          title: payload.title,
+          description: payload.description,
+          nodes: payload.nodes,
+          milestones,
+          overallProgress: 0,
+          userProfile: payload.userProfile,
+          goalInput: payload.goalInput,
+          planAlternatives: payload.planAlternatives,
+          stages: payload.stages,
+          studyTimetable: payload.studyTimetable,
+          isEstimateDisclaimerShown: payload.isEstimateDisclaimerShown,
+          disclaimer: payload.disclaimer,
+        },
       },
-      planB: {
-        title: `Alternative Path: State Universities & Central Colleges`,
-        summary: `Strong second-option colleges with lower cutoffs and affordable fees.`,
-        eligibilityStatus: 'eligible',
-        estimatedCostInr: budgetInr ? Math.round(Number(budgetInr) * 0.6) : 30000,
-        timelineMonths: 12,
-      },
-      planC: {
-        title: `Backup / Vocational Fast-Track`,
-        summary: `Direct admission or diploma route with practical certifications.`,
-        eligibilityStatus: 'eligible',
-        estimatedCostInr: budgetInr ? Math.round(Number(budgetInr) * 0.4) : 20000,
-        timelineMonths: 6,
-      },
-    };
-
-    await Roadmap.deleteMany({ student: req.user._id });
-
-    const roadmap = await Roadmap.create({
-      student: req.user._id,
-      career: careerDoc?._id || null,
-      title: `Path to ${goal}`,
-      description: `Comprehensive roadmap for ${goal} tailored to ${educationLevel} student.`,
-      nodes,
-      milestones,
-      overallProgress: 0,
-      userProfile: {
-        educationLevel,
-        skills: profile?.skills?.map(s => s.name) || [],
-        interests: profile?.interests || [],
-        budget: profile?.budget || 'medium',
-      },
-      goalInput: {
-        desiredCareer,
-        desiredCourse,
-        targetExams,
-        district,
-        state,
-        willingToRelocate: Boolean(willingToRelocate),
-        budgetInr: Number(budgetInr) || 0,
-        dailyStudyHours: Number(dailyStudyHours) || 2,
-        preferredLanguage,
-        learningMode,
-        deviceAvailability,
-      },
-      planAlternatives,
-      stages,
-      studyTimetable,
-      isEstimateDisclaimerShown: true,
-      teacherRecsGeneratedAt: new Date(),
-    });
+      { upsert: true, new: true, runValidators: true }
+    );
 
     logActivity(req.user._id, 'Generated roadmap from wizard', 'roadmap', {
-      goal,
-      educationLevel,
-      stages: stages.length,
-      nodes: nodes.length,
+      goal: payload.goal,
+      educationLevel: payload.educationLevel,
+      stages: payload.stages.length,
+      nodes: payload.nodes.length,
     });
 
     res.status(201).json({ success: true, message: 'Roadmap generated successfully via Wizard', data: { roadmap } });
   } catch (error) { next(error); }
 };
 
-// ═══ regenerateRoadmap ═══
+// ═══ regenerateRoadmap (Non-destructive: preserves completed node progress & milestones) ═══
 // POST /roadmap/regenerate
 export const regenerateRoadmap = async (req, res, next) => {
   try {
@@ -1324,9 +1518,74 @@ export const regenerateRoadmap = async (req, res, next) => {
     if (!existing) {
       return res.status(404).json({ success: false, message: 'No existing roadmap found to regenerate' });
     }
-    const goalInput = existing.goalInput ? (existing.goalInput.toObject ? existing.goalInput.toObject() : existing.goalInput) : {};
-    req.body = { ...goalInput, ...(req.body || {}) };
-    return generateFromWizard(req, res, next);
+
+    const prevGoalInput = existing.goalInput
+      ? (existing.goalInput.toObject ? existing.goalInput.toObject() : existing.goalInput)
+      : {};
+    const mergedBody = { ...prevGoalInput, ...(req.body || {}) };
+    const fallbackGoal = String(existing.title || '').replace(/^Path to\s+/i, '').trim();
+    const payload = await buildWizardRoadmapData(req.user._id, mergedBody, { fallbackGoal });
+
+    // Preserve completed / in_progress status & progress for matching nodes
+    const existingNodeMap = new Map(
+      (existing.nodes || []).map(n => [String(n.title || '').trim().toLowerCase(), n])
+    );
+
+    const mergedNodes = payload.nodes.map(n => {
+      const prev = existingNodeMap.get(String(n.title || '').trim().toLowerCase());
+      if (prev && (prev.status === 'completed' || prev.status === 'in_progress' || prev.progress > 0)) {
+        return {
+          ...n,
+          status: prev.status,
+          progress: prev.status === 'completed' ? 100 : (prev.progress || 0),
+        };
+      }
+      return n;
+    });
+
+    const completedCount = mergedNodes.filter(n => n.status === 'completed').length;
+    const overallProgress = mergedNodes.length ? Math.round((completedCount / mergedNodes.length) * 100) : 0;
+
+    // Preserve reached milestones & update any newly reached ones
+    const baseMilestones = existing.milestones && existing.milestones.length > 0
+      ? existing.milestones.map(m => (m.toObject ? m.toObject() : { ...m }))
+      : [
+          { percent: 25, reached: false },
+          { percent: 50, reached: false },
+          { percent: 75, reached: false },
+          { percent: 100, reached: false },
+        ];
+
+    baseMilestones.forEach(m => {
+      if (!m.reached && overallProgress >= m.percent) {
+        m.reached = true;
+        m.reachedAt = new Date();
+      }
+    });
+
+    existing.career = payload.career;
+    existing.title = payload.title;
+    existing.description = payload.description;
+    existing.nodes = mergedNodes;
+    existing.milestones = baseMilestones;
+    existing.overallProgress = overallProgress;
+    existing.userProfile = payload.userProfile;
+    existing.goalInput = payload.goalInput;
+    existing.planAlternatives = payload.planAlternatives;
+    existing.stages = computeStagesFromNodes(mergedNodes, existing.stages);
+    existing.studyTimetable = payload.studyTimetable;
+    existing.isEstimateDisclaimerShown = payload.isEstimateDisclaimerShown;
+    existing.disclaimer = payload.disclaimer;
+
+    await existing.save();
+
+    logActivity(req.user._id, 'Regenerated roadmap (progress preserved)', 'roadmap', {
+      goal: payload.goal,
+      overallProgress,
+      nodes: mergedNodes.length,
+    });
+
+    res.status(200).json({ success: true, message: 'Roadmap regenerated with progress preserved', data: { roadmap: existing } });
   } catch (error) { next(error); }
 };
 

@@ -13,6 +13,26 @@ export const WIZARD_EDUCATION_LEVELS = [
   { value: 'career_switcher', label: 'Career Switcher' },
 ];
 
+export const SCHOOL_EDUCATION_LEVEL_SET = new Set(['9th', '10th', '11th', '12th']);
+export const SCHOOL_STREAM_PRESETS = ['PCM', 'PCB', 'PCMB', 'Commerce', 'Arts'];
+export const SCHOOL_SUBJECT_CHIPS = {
+  junior: ['Mathematics', 'Science', 'Social Science', 'English', 'Computer Science', 'Hindi'],
+  senior: [
+    'Physics',
+    'Chemistry',
+    'Mathematics',
+    'Biology',
+    'English',
+    'Computer Science',
+    'Accountancy',
+    'Business Studies',
+    'Economics',
+    'History',
+    'Political Science',
+    'Geography',
+  ],
+};
+
 export const CAREER_GOAL_SUGGESTIONS = [
   'Software Engineer',
   'Doctor',
@@ -39,8 +59,20 @@ export function buildWizardPayload(form = {}) {
 
   const career = String(form.desiredCareer || '').trim();
   const course = String(form.desiredCourse || '').trim();
+  const eduLevel = String(form.educationLevel || '').trim();
+  const stream = String(form.stream || '').trim();
   if (career) payload.desiredCareer = career;
   if (course) payload.desiredCourse = course;
+  if (eduLevel) payload.educationLevel = eduLevel;
+  if (stream) payload.stream = stream;
+
+  if (Array.isArray(form.focusSubjects)) {
+    const subs = form.focusSubjects.map((s) => String(s).trim()).filter(Boolean);
+    if (subs.length) payload.focusSubjects = subs;
+  } else if (typeof form.focusSubjects === 'string' && form.focusSubjects.trim()) {
+    const subs = form.focusSubjects.split(',').map((s) => s.trim()).filter(Boolean);
+    if (subs.length) payload.focusSubjects = subs;
+  }
 
   if (Array.isArray(form.targetExams)) {
     const exams = form.targetExams.map((e) => String(e).trim()).filter(Boolean);
@@ -86,7 +118,16 @@ export function buildWizardPayload(form = {}) {
 export function validateWizardForm(form = {}) {
   const career = String(form.desiredCareer || '').trim();
   const course = String(form.desiredCourse || '').trim();
-  if (!career && !course) {
+  const isSchool = SCHOOL_EDUCATION_LEVEL_SET.has(String(form.educationLevel || '').trim());
+  const hasSubjects = Array.isArray(form.focusSubjects)
+    ? form.focusSubjects.length > 0
+    : Boolean(String(form.focusSubjects || '').trim());
+  const hasStream = Boolean(String(form.stream || '').trim());
+  const hasExams = Array.isArray(form.targetExams)
+    ? form.targetExams.length > 0
+    : Boolean(String(form.targetExams || '').trim());
+
+  if (!career && !course && !(isSchool && (hasSubjects || hasStream || hasExams))) {
     return 'Please enter a desired career or target course.';
   }
   if (form.dailyStudyHours !== '' && form.dailyStudyHours !== null && form.dailyStudyHours !== undefined) {

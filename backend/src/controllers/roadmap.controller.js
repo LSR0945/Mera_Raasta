@@ -5,6 +5,13 @@ import StudentProfile from '../models/StudentProfile.js';
 import { logActivity } from './activity.controller.js';
 import { AppError, escapeRegex } from '../utils/helpers.js';
 import { geminiCompleteAttempt, hasUsableGeminiKey } from '../utils/geminiPool.js';
+import { matchGoalGuide } from '../utils/goalSubjects.js';
+import {
+  SCHOOL_EDUCATION_LEVELS,
+  buildSchoolClassRoadmapNodes,
+  canonicalizeSubjectName,
+  normalizeSchoolLevel,
+} from '../utils/schoolCurriculum.js';
 
 // ═══ CAREER ROADMAPS — Har career ke liye alag roadmap ═══
 // Yahan har career ke liye steps define hain — ye personalize hote hain user ki profile ke according
@@ -624,6 +631,7 @@ async function generateAutoRoadmap(userId, profile) {
 
   const profileData = {
     educationLevel: profile.educationLevel || '',
+    stream: profile.stream || profile.twelfthMarks?.stream || '',
     skills: (profile.skills || []).map(s => s.name || s),
     interests: profile.interests || [],
     budget: profile.budget || 'low',
@@ -633,8 +641,20 @@ async function generateAutoRoadmap(userId, profile) {
   let careerDoc = await Career.findOne({ slug: careerSlug });
   if (!careerDoc) careerDoc = await Career.findOne({ isActive: true });
 
-  // Personalized nodes generate karo
-  const nodes = generatePersonalizedNodes(careerSlug, profileData);
+  // Personalized nodes generate karo (Class 9-12 schooling stage ko priority)
+  const schoolLevel = normalizeSchoolLevel(profileData.educationLevel);
+  let nodes;
+  if (SCHOOL_EDUCATION_LEVELS.has(schoolLevel)) {
+    const built = buildSchoolClassRoadmapNodes({
+      classLevel: schoolLevel,
+      stream: profileData.stream,
+      goal: careerSlug !== 'default' ? careerSlug.replace(/-/g, ' ') : '',
+      interests: profileData.interests,
+    });
+    nodes = built.nodes;
+  } else {
+    nodes = generatePersonalizedNodes(careerSlug, profileData);
+  }
 
   // Milestones initialize karo
   const milestones = [
@@ -737,6 +757,7 @@ export const createRoadmap = async (req, res, next) => {
 
     const profileData = {
       educationLevel: profile.educationLevel || '',
+      stream: profile.stream || profile.twelfthMarks?.stream || '',
       skills: (profile.skills || []).map(s => s.name || s),
       interests: profile.interests || [],
       budget: profile.budget || 'low',
@@ -755,8 +776,16 @@ export const createRoadmap = async (req, res, next) => {
       if (!careerDoc) careerDoc = await Career.findOne({ isActive: true });
     }
 
-    // Personalized nodes generate karo
-    const nodes = generatePersonalizedNodes(careerSlug, profileData);
+    // Personalized nodes generate karo (Class 9-12 schooling stage ko priority)
+    const schoolLevel = normalizeSchoolLevel(profileData.educationLevel);
+    const nodes = SCHOOL_EDUCATION_LEVELS.has(schoolLevel)
+      ? buildSchoolClassRoadmapNodes({
+          classLevel: schoolLevel,
+          stream: profileData.stream,
+          goal: careerDoc?.title || (careerSlug !== 'default' ? careerSlug.replace(/-/g, ' ') : ''),
+          interests: profileData.interests,
+        }).nodes
+      : generatePersonalizedNodes(careerSlug, profileData);
 
     // Milestones initialize karo
     const milestones = [
@@ -1002,10 +1031,21 @@ export const generateFromForm = async (req, res, next) => {
     // Career doc sirf tab attach karo jab exact slug match ho (unrelated career fallback mat lagao)
     const careerDoc = await Career.findOne({ slug: careerSlug });
 
-    // Pehle AI se student ke exact goal + info ke hisaab se roadmap banao; fail ho to template fallback
+    // Pehle AI se student ke exact goal + info ke hisaab se roadmap banao; fail ho to Class 9-12 / template fallback
     let nodes = await generateAIRoadmapNodes(profileData);
     if (!nodes) {
-      nodes = generatePersonalizedNodes(careerSlug, profileData);
+      const schoolLevel = normalizeSchoolLevel(resolvedEducation);
+      if (SCHOOL_EDUCATION_LEVELS.has(schoolLevel)) {
+        nodes = buildSchoolClassRoadmapNodes({
+          classLevel: schoolLevel,
+          stream: resolvedStream,
+          focusSubjects: normalizeList(req.body?.focusSubjects || req.body?.subjects),
+          goal: cleanGoal,
+          interests: resolvedInterests,
+        }).nodes;
+      } else {
+        nodes = generatePersonalizedNodes(careerSlug, profileData);
+      }
       // Timeline ke hisaab se duration adjust karo
       if (timeline === 'fast') {
         nodes.forEach((n) => {
@@ -1138,16 +1178,56 @@ export function computeStagesFromNodes(nodes = [], existingStages = []) {
   if (!nodes || nodes.length === 0) return [];
 
   const sortedNodes = [...nodes].sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  const stageSize = Math.max(2, Math.ceil(sortedNodes.length / 3));
-  const stagesCount = Math.ceil(sortedNodes.length / stageSize);
+  const hasExplicitStages = sortedNodes.some(
+    (n) => Number.isInteger(n?.metadata?.stageIndex) && n.metadata.stageIndex >= 1
+  );
+
+  const stageBuckets = [];
+  if (hasExplicitStages) {
+    const grouped = new Map();
+    sortedNodes.forEach((n) => {
+      const idx = Number.isInteger(n?.metadata?.stageIndex) && n.metadata.stageIndex >= 1
+        ? n.metadata.stageIndex
+        : 1;
+      if (!grouped.has(idx)) {
+        grouped.set(idx, {
+          stageIndex: idx,
+          explicitTitle: n?.metadata?.stageTitle || '',
+          stageNodes: [],
+        });
+      }
+      grouped.get(idx).stageNodes.push(n);
+    });
+    Array.from(grouped.keys())
+      .sort((a, b) => a - b)
+      .forEach((k) => stageBuckets.push(grouped.get(k)));
+  } else {
+    const stageSize = Math.max(2, Math.ceil(sortedNodes.length / 3));
+    const stagesCount = Math.ceil(sortedNodes.length / stageSize);
+    for (let s = 0; s < stagesCount; s++) {
+      const startIdx = s * stageSize;
+      const endIdx = Math.min((s + 1) * stageSize, sortedNodes.length);
+      stageBuckets.push({
+        stageIndex: s + 1,
+        explicitTitle: '',
+        stageNodes: sortedNodes.slice(startIdx, endIdx),
+      });
+    }
+  }
+
+  const stageTitles = [
+    'Foundations & Core Prerequisites',
+    'Intermediate Skill Mastery & Practical Application',
+    'Advanced Specialization & Industry Readiness',
+    'Final Assessment, Portfolio & Placements',
+  ];
+
   const stages = [];
 
-  for (let s = 0; s < stagesCount; s++) {
-    const startIdx = s * stageSize;
-    const endIdx = Math.min((s + 1) * stageSize, sortedNodes.length);
-    const stageNodes = sortedNodes.slice(startIdx, endIdx);
-    const fromOrder = stageNodes[0]?.order ?? (startIdx + 1);
-    const toOrder = stageNodes[stageNodes.length - 1]?.order ?? endIdx;
+  stageBuckets.forEach((bucket, s) => {
+    const stageNodes = bucket.stageNodes;
+    const fromOrder = stageNodes[0]?.order ?? (s + 1);
+    const toOrder = stageNodes[stageNodes.length - 1]?.order ?? stageNodes.length;
 
     // Normalize completed nodes to 100% when progress was omitted
     const totalProgress = stageNodes.reduce(
@@ -1162,47 +1242,62 @@ export function computeStagesFromNodes(nodes = [], existingStages = []) {
     if (allCompleted) status = 'completed';
     else if (anyInProgress || avgProgress > 0) status = 'in_progress';
 
-    const existingStage = (existingStages || []).find(st => st.stageIndex === s + 1);
+    const targetStageIndex = hasExplicitStages ? bucket.stageIndex : s + 1;
+    const existingStage = (existingStages || []).find(st => st.stageIndex === targetStageIndex);
     const existingSubjectMap = new Map(
       (existingStage?.subjects || []).map(sub => [String(sub.name || '').toLowerCase(), sub])
     );
 
-    // Extract subjects and topics from node titles and descriptions
+    // Extract subjects, syllabus topics, and study resources
     const subjectsMap = {};
     stageNodes.forEach(node => {
+      const explicitSub = String(node?.metadata?.subject || '').trim();
       const titleWords = String(node.title || '').split(/[:\-\(\)]/)[0].trim();
-      const subjectName = titleWords || 'Core Curriculum';
+      const subjectName = explicitSub || titleWords || 'Core Curriculum';
       if (!subjectsMap[subjectName]) {
-        subjectsMap[subjectName] = new Set();
+        subjectsMap[subjectName] = { topics: new Set(), resources: new Map() };
       }
-      if (node.description) {
+      if (Array.isArray(node?.metadata?.topics) && node.metadata.topics.length > 0) {
+        node.metadata.topics.map(t => String(t).trim()).filter(Boolean).forEach(top => {
+          subjectsMap[subjectName].topics.add(top);
+        });
+      } else if (node.description) {
         node.description.split(/[,.]/).map(t => t.trim()).filter(Boolean).slice(0, 3).forEach(top => {
-          subjectsMap[subjectName].add(top);
+          subjectsMap[subjectName].topics.add(top);
+        });
+      }
+      if (Array.isArray(node.resources)) {
+        node.resources.forEach((resItem) => {
+          if (resItem?.title) {
+            const key = `${resItem.title}|${resItem.url || ''}`;
+            if (!subjectsMap[subjectName].resources.has(key)) {
+              subjectsMap[subjectName].resources.set(key, {
+                title: resItem.title,
+                url: resItem.url || '',
+                type: resItem.type || 'free',
+              });
+            }
+          }
         });
       }
     });
 
-    const subjects = Object.entries(subjectsMap).map(([name, topicsSet]) => {
+    const subjects = Object.entries(subjectsMap).map(([name, info]) => {
       const prev = existingSubjectMap.get(name.toLowerCase());
+      const nodeRes = Array.from(info.resources.values());
       return {
         name,
-        topics: Array.from(topicsSet).slice(0, 5),
+        topics: Array.from(info.topics).slice(0, 5),
+        resources: nodeRes.length > 0 ? nodeRes : (prev?.resources || []),
         linkedLmsCourseIds: prev?.linkedLmsCourseIds || [],
         linkedQuizIds: prev?.linkedQuizIds || [],
         recommendedTeacherProfileIds: prev?.recommendedTeacherProfileIds || [],
       };
     });
 
-    const stageTitles = [
-      'Foundations & Core Prerequisites',
-      'Intermediate Skill Mastery & Practical Application',
-      'Advanced Specialization & Industry Readiness',
-      'Final Assessment, Portfolio & Placements',
-    ];
-
     stages.push({
-      stageIndex: s + 1,
-      title: stageTitles[s] || `Stage ${s + 1}: Execution & Mastery`,
+      stageIndex: targetStageIndex,
+      title: bucket.explicitTitle || stageTitles[s] || `Stage ${targetStageIndex}: Execution & Mastery`,
       nodeOrderRange: { from: fromOrder, to: toOrder },
       estimatedDurationMonths: stageNodes.length * 1.5,
       status,
@@ -1211,7 +1306,7 @@ export function computeStagesFromNodes(nodes = [], existingStages = []) {
       learningObjectives: stageNodes.map(n => n.title),
       requiredSkills: stageNodes.map(n => n.category),
     });
-  }
+  });
 
   return stages;
 }
@@ -1276,10 +1371,24 @@ const VALID_WIZARD_LANGS = new Set(['en', 'hi']);
 const VALID_LEARNING_MODES = new Set(['online', 'offline', 'hybrid']);
 const VALID_DEVICES = new Set(['smartphone_only', 'laptop_pc', 'tablet', 'shared_device']);
 
+function normalizeFocusSubjectsInput(raw) {
+  const strip = (s) => String(s || '').replace(/<[^>]+>/g, '').trim();
+  if (Array.isArray(raw)) {
+    return raw.map((s) => canonicalizeSubjectName(strip(s))).filter(Boolean).slice(0, 12);
+  }
+  if (typeof raw === 'string') {
+    return raw.split(',').map((s) => canonicalizeSubjectName(strip(s))).filter(Boolean).slice(0, 12);
+  }
+  return [];
+}
+
 export async function buildWizardRoadmapData(userId, rawBody = {}, { fallbackGoal = '' } = {}) {
   const {
     desiredCareer,
     desiredCourse,
+    educationLevel: rawEducationLevel,
+    stream: rawStream,
+    focusSubjects: rawFocusSubjects,
     targetExams: rawTargetExams,
     district,
     state,
@@ -1304,7 +1413,36 @@ export async function buildWizardRoadmapData(userId, rawBody = {}, { fallbackGoa
   const cleanCourse = typeof desiredCourse === 'string' ? desiredCourse.trim() : '';
   const cleanProfileDream = typeof profile?.careerGoals?.dreamJob === 'string' ? profile.careerGoals.dreamJob.trim() : '';
   const cleanFallback = typeof fallbackGoal === 'string' ? fallbackGoal.trim() : '';
-  const goal = cleanCareer || cleanCourse || cleanProfileDream || cleanFallback;
+  const targetExams = normalizeTargetExams(rawTargetExams);
+
+  const resolvedEduRaw =
+    (typeof rawEducationLevel === 'string' && rawEducationLevel.trim()) ||
+    profile?.educationLevel ||
+    '';
+  const schoolLevel = normalizeSchoolLevel(resolvedEduRaw);
+  const resolvedStream =
+    (typeof rawStream === 'string' && rawStream.trim()) ||
+    profile?.stream ||
+    profile?.twelfthMarks?.stream ||
+    '';
+  const focusSubjects = normalizeFocusSubjectsInput(rawFocusSubjects);
+
+  const bodyHasFocus = focusSubjects.length > 0;
+  const bodyHasStream = typeof rawStream === 'string' && rawStream.trim().length > 0;
+  const bodyHasExams = targetExams.length > 0;
+
+  let derivedSchoolGoal = '';
+  if (!cleanCareer && !cleanCourse && SCHOOL_EDUCATION_LEVELS.has(schoolLevel) && (bodyHasFocus || bodyHasStream || bodyHasExams)) {
+    if (bodyHasFocus) {
+      derivedSchoolGoal = `Class ${schoolLevel.replace('th', '')} (${focusSubjects.slice(0, 3).join(', ')})`;
+    } else if (bodyHasStream) {
+      derivedSchoolGoal = `Class ${schoolLevel.replace('th', '')} ${resolvedStream}`;
+    } else if (bodyHasExams) {
+      derivedSchoolGoal = `Class ${schoolLevel.replace('th', '')} (${targetExams[0]})`;
+    }
+  }
+
+  const goal = cleanCareer || cleanCourse || cleanProfileDream || derivedSchoolGoal || cleanFallback;
 
   if (!goal) {
     throw new AppError('Please provide your desired career or course goal to generate a roadmap.', 400);
@@ -1344,8 +1482,7 @@ export async function buildWizardRoadmapData(userId, rawBody = {}, { fallbackGoa
     clampedBudget = parsedBudget;
   }
 
-  const targetExams = normalizeTargetExams(rawTargetExams);
-  const educationLevel = profile?.educationLevel || 'not_specified';
+  const educationLevel = schoolLevel || resolvedEduRaw || 'not_specified';
 
   const careerDoc = await Career.findOne({
     $or: [
@@ -1356,57 +1493,122 @@ export async function buildWizardRoadmapData(userId, rawBody = {}, { fallbackGoa
 
   let nodes = [];
   const slug = careerDoc?.slug || goal.toLowerCase().replace(/[^a-z0-9]+/g, '-');
-  if (CAREER_ROADMAPS[slug]) {
+  if (SCHOOL_EDUCATION_LEVELS.has(schoolLevel)) {
+    const schoolBuilt = buildSchoolClassRoadmapNodes({
+      classLevel: schoolLevel,
+      stream: resolvedStream,
+      focusSubjects,
+      goal: cleanCareer || cleanCourse || cleanProfileDream || cleanFallback,
+      targetExams,
+      interests: profile?.interests || [],
+      budgetInr: clampedBudget,
+    });
+    nodes = schoolBuilt.nodes;
+  } else if (CAREER_ROADMAPS[slug]) {
     nodes = CAREER_ROADMAPS[slug](profile || {});
   } else {
-    nodes = [
-      {
-        title: `Step 1: ${goal} Academic Foundation`,
-        description: `Focus on fundamental subjects for ${goal} at ${educationLevel} level.`,
-        type: 'education', category: 'learning', difficulty: 'medium', estimatedDuration: '3 months',
-        resources: [{ title: 'Official Curriculum / NCERT', url: 'https://ncert.nic.in', type: 'free' }],
-        tips: 'Build strong conceptual clarity before moving to complex topics.',
-        whyThis: 'Essential prerequisite for competitive success.',
-        order: 1,
-      },
-      {
-        title: `Step 2: Core Subject Proficiency & Syllabus Coverage`,
-        description: `Cover all key chapters and standard reference materials for target exams: ${targetExams.join(', ') || 'Standard Boards'}.`,
-        type: 'skill', category: 'practice', difficulty: 'medium', estimatedDuration: '4 months',
-        resources: [{ title: 'Practice Modules & Mock Quizzes', url: '', type: 'free' }],
-        tips: 'Dedicate at least 90 minutes daily to numericals and problem-solving.',
-        whyThis: 'Deep domain mastery is required to qualify entrance stages.',
-        order: 2,
-      },
-      {
-        title: `Step 3: Mock Tests & Revision Cycles`,
-        description: `Solve 10+ previous year question papers and identify weak topics.`,
-        type: 'practice', category: 'practice', difficulty: 'hard', estimatedDuration: '2 months',
-        resources: [{ title: 'Previous Year Papers', url: '', type: 'free' }],
+    const guide = matchGoalGuide(`${goal} ${targetExams.join(' ')}`);
+    const primarySubjects = (guide?.mandatory?.length ? guide.mandatory : guide?.suggested?.slice(0, 2) || [])
+      .map(canonicalizeSubjectName)
+      .filter(Boolean);
+
+    if (primarySubjects.length > 0) {
+      primarySubjects.forEach((subName, idx) => {
+        nodes.push({
+          title: `${subName}: Core Concept Mastery for ${goal}`,
+          description: `Build strong conceptual clarity and syllabus depth in ${subName} required for ${goal}${targetExams.length ? ` (${targetExams.join(', ')})` : ''}.`,
+          type: 'education',
+          category: 'learning',
+          difficulty: 'medium',
+          estimatedDuration: '3 months',
+          resources: [{ title: 'NCERT / Official Reference Syllabus', url: 'https://ncert.nic.in', type: 'free' }],
+          tips: `Practice structured questions and concept notes in ${subName} every week.`,
+          whyThis: guide?.note || `Core domain foundation for ${goal}.`,
+          metadata: { subject: subName, stageIndex: 1, stageTitle: `Core Subject Foundations for ${goal}` },
+          order: idx + 1,
+        });
+      });
+      nodes.push({
+        title: `${primarySubjects[0]}: Mock Tests & Exam Practice (${targetExams.join(', ') || goal})`,
+        description: `Solve previous year papers and timed practice sets tailored to ${goal}.`,
+        type: 'practice',
+        category: 'practice',
+        difficulty: 'hard',
+        estimatedDuration: '2 months',
+        resources: [{ title: 'NTA / Previous Year Papers', url: 'https://nta.ac.in', type: 'free' }],
         tips: 'Analyze every mock test error within 24 hours of completing it.',
         whyThis: 'Time management and accuracy under pressure are key.',
-        order: 3,
-      },
-      {
-        title: `Step 4: Entrance Application & Final Preparation`,
-        description: `Track application deadlines and take timed grand tests.`,
-        type: 'application', category: 'milestone', difficulty: 'medium', estimatedDuration: '1 month',
-        resources: [{ title: 'Application Portal', url: '', type: 'platform' }],
+        metadata: { subject: primarySubjects[0], stageIndex: 2, stageTitle: `Practice, Mock Tests & Readiness` },
+        order: primarySubjects.length + 1,
+      });
+      nodes.push({
+        title: `${goal}: Entrance Applications & Readiness`,
+        description: `Track application deadlines, required eligibility criteria, and final revision cycles.`,
+        type: 'application',
+        category: 'milestone',
+        difficulty: 'medium',
+        estimatedDuration: '1 month',
+        resources: [{ title: 'National Career Service Portal', url: 'https://www.ncs.gov.in', type: 'free' }],
         tips: 'Keep all required certificates and identification documents organized.',
-        whyThis: 'Smooth transition to desired course enrollment.',
-        order: 4,
-      },
-    ];
+        whyThis: 'Smooth transition to desired course or career stage.',
+        metadata: { subject: primarySubjects[0], stageIndex: 3, stageTitle: `Final Applications & Transition` },
+        order: primarySubjects.length + 2,
+      });
+    } else {
+      const baseSubject = canonicalizeSubjectName(focusSubjects[0] || goal);
+      nodes = [
+        {
+          title: `${baseSubject}: Core Foundations & Syllabus`,
+          description: `Focus on fundamental concepts for ${goal}${educationLevel !== 'not_specified' ? ` at ${educationLevel} level` : ''}.`,
+          type: 'education', category: 'learning', difficulty: 'medium', estimatedDuration: '3 months',
+          resources: [{ title: 'Official Curriculum / NCERT', url: 'https://ncert.nic.in', type: 'free' }],
+          tips: 'Build strong conceptual clarity before moving to complex topics.',
+          whyThis: 'Essential prerequisite for competitive and academic success.',
+          metadata: { subject: baseSubject, stageIndex: 1, stageTitle: `Core Foundations for ${goal}` },
+          order: 1,
+        },
+        {
+          title: `${baseSubject}: Practice Exercises & Chapter Revision`,
+          description: `Cover key chapters and practice problems for ${targetExams.join(', ') || goal}.`,
+          type: 'skill', category: 'practice', difficulty: 'medium', estimatedDuration: '3 months',
+          resources: [{ title: 'DIKSHA / Practice Modules', url: 'https://diksha.gov.in', type: 'free' }],
+          tips: 'Dedicate daily time to structured problem-solving and revision notes.',
+          whyThis: 'Consistent practice builds speed and conceptual retention.',
+          metadata: { subject: baseSubject, stageIndex: 2, stageTitle: `Applied Practice & Mock Evaluation` },
+          order: 2,
+        },
+        {
+          title: `${baseSubject}: Timed Mock Tests & Final Review`,
+          description: `Solve previous question papers and identify weak areas before final assessments.`,
+          type: 'practice', category: 'practice', difficulty: 'hard', estimatedDuration: '2 months',
+          resources: [{ title: 'National Testing Agency (NTA)', url: 'https://nta.ac.in', type: 'free' }],
+          tips: 'Review every test mistake and revise formula/concept summaries.',
+          whyThis: 'Time management and accuracy under exam conditions are key.',
+          metadata: { subject: baseSubject, stageIndex: 2, stageTitle: `Applied Practice & Mock Evaluation` },
+          order: 3,
+        },
+        {
+          title: `Applications, Eligibility Check & Next Transition`,
+          description: `Track application deadlines and prepare verified eligibility documents.`,
+          type: 'application', category: 'milestone', difficulty: 'medium', estimatedDuration: '1 month',
+          resources: [{ title: 'National Career Service', url: 'https://www.ncs.gov.in', type: 'free' }],
+          tips: 'Verify eligibility requirements on official portals in advance.',
+          whyThis: 'Smooth transition to desired enrollment or career milestone.',
+          metadata: { subject: baseSubject, stageIndex: 3, stageTitle: `Final Applications & Transition` },
+          order: 4,
+        },
+      ];
+    }
   }
 
   const stages = computeStagesFromNodes(nodes);
-  const allStageSubjects = stages.flatMap(st => st.subjects || []);
-  const studyTimetable = generateDefaultStudyTimetable(clampedHours, resolvedLang, allStageSubjects);
+  const currentStageSubjects = stages[0]?.subjects?.length ? stages[0].subjects : stages.flatMap(st => st.subjects || []);
+  const studyTimetable = generateDefaultStudyTimetable(clampedHours, resolvedLang, currentStageSubjects);
 
   const planAlternatives = {
     planA: {
-      title: `Primary Path: Top Tier Institutes via ${targetExams[0] || 'Standard Entrance'}`,
-      summary: `Full focus on primary entrance exams with top rank target.`,
+      title: `Primary Path: Top Tier Institutes via ${targetExams[0] || (SCHOOL_EDUCATION_LEVELS.has(schoolLevel) ? `Class ${schoolLevel.replace('th', '')} Board & Foundation` : 'Standard Entrance')}`,
+      summary: `Full focus on primary syllabus and exams with top performance target.`,
       whyRecommended: `Matches your primary goal (${goal}) with ${clampedHours} hrs/day study commitment.`,
       eligibilityStatus: 'estimated',
       estimatedCostInr: clampedBudget,
@@ -1434,11 +1636,11 @@ export async function buildWizardRoadmapData(userId, rawBody = {}, { fallbackGoa
     goal,
     educationLevel,
     career: careerDoc?._id || null,
-    title: `Path to ${goal}`,
+    title: cleanCareer || cleanCourse || cleanProfileDream ? `Path to ${goal}` : `${goal} Study Roadmap`,
     description: `Comprehensive roadmap for ${goal}${educationLevel !== 'not_specified' ? ` tailored to ${educationLevel} student` : ''}. (Estimate — not a guarantee)`,
     nodes,
     userProfile: {
-      educationLevel: profile?.educationLevel || '',
+      educationLevel: schoolLevel || profile?.educationLevel || '',
       skills: profile?.skills?.map(s => s.name) || [],
       interests: profile?.interests || [],
       budget: profile?.budget || '',
@@ -1446,6 +1648,9 @@ export async function buildWizardRoadmapData(userId, rawBody = {}, { fallbackGoa
     goalInput: {
       desiredCareer: cleanCareer || undefined,
       desiredCourse: cleanCourse || undefined,
+      educationLevel: schoolLevel || (typeof rawEducationLevel === 'string' && rawEducationLevel.trim() ? rawEducationLevel.trim() : undefined),
+      stream: resolvedStream || undefined,
+      focusSubjects: focusSubjects.length > 0 ? focusSubjects : undefined,
       targetExams,
       district: typeof district === 'string' ? district.trim() : undefined,
       state: typeof state === 'string' ? state.trim() : undefined,

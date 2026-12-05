@@ -46,3 +46,29 @@ test('formatCurrencyInr and formatMinutesLabel handle null and valid values clea
   assert.equal(formatMinutesLabel(60), '1h');
   assert.match(ESTIMATE_DISCLAIMER_TEXT, /not a guarantee/i);
 });
+
+test('Class 9-12 school wizard allows subject/stream focus and omits unentered optional fields', () => {
+  assert.equal(
+    validateWizardForm({
+      educationLevel: '10th',
+      focusSubjects: ['Mathematics', 'Science'],
+      desiredCareer: '',
+      desiredCourse: '',
+    }),
+    null
+  );
+
+  const schoolPayload = buildWizardPayload({
+    educationLevel: '11th',
+    stream: 'PCM',
+    focusSubjects: ['Physics', 'Mathematics'],
+    desiredCareer: '',
+    desiredCourse: '',
+    budgetInr: '',
+  });
+
+  assert.equal(schoolPayload.educationLevel, '11th');
+  assert.equal(schoolPayload.stream, 'PCM');
+  assert.deepEqual(schoolPayload.focusSubjects, ['Physics', 'Mathematics']);
+  assert.equal('budgetInr' in schoolPayload, false);
+});

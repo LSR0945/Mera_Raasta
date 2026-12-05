@@ -80,6 +80,30 @@ export default function RoadmapStagesView({ stages = [] }) {
                         ))}
                       </div>
                     )}
+                    {sub.resources?.length > 0 && (
+                      <div className="pt-1 flex flex-wrap gap-1.5">
+                        {sub.resources.map((res, rIdx) => (
+                          res.url ? (
+                            <a
+                              key={rIdx}
+                              href={res.url}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[11px] font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 px-2 py-0.5 rounded-md transition-colors"
+                            >
+                              📚 {res.title}
+                            </a>
+                          ) : (
+                            <span
+                              key={rIdx}
+                              className="text-[11px] font-medium text-zinc-600 bg-white border border-zinc-200 px-2 py-0.5 rounded-md"
+                            >
+                              📚 {res.title}
+                            </span>
+                          )
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ))}
               </div>

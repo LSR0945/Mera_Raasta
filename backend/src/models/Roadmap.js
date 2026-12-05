@@ -45,6 +45,7 @@ const MilestoneSchema = new mongoose.Schema({
 const StageSubjectSchema = new mongoose.Schema({
   name: { type: String, required: true },
   topics: [{ type: String }],
+  resources: [ResourceSchema],
   linkedLmsCourseIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'LmsCourse' }],
   linkedQuizIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'LmsQuiz' }],
   recommendedTeacherProfileIds: [{ type: mongoose.Schema.Types.ObjectId, ref: 'TeacherProfile' }],
@@ -100,6 +101,9 @@ const RoadmapSchema = new mongoose.Schema({
   goalInput: {
     desiredCareer: String,
     desiredCourse: String,
+    educationLevel: String,
+    stream: String,
+    focusSubjects: [String],
     targetExams: [String],
     district: String,
     state: String,

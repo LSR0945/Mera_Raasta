@@ -12,6 +12,7 @@ import TeacherStudentAssignment from '../models/TeacherStudentAssignment.js';
 import StudentContactPermission from '../models/StudentContactPermission.js';
 import { sanitizePublicTeacherProfile } from './teacher.controller.js';
 import { isMinorStudent } from './classroom.controller.js';
+import { subjectsMatch } from '../utils/schoolCurriculum.js';
 import { AppError } from '../utils/helpers.js';
 
 export const ESTIMATE_MATCH_DISCLAIMER =
@@ -77,13 +78,7 @@ export function isStageClassCompatible(studentEducationLevel, teacherSubjects = 
   if (!SCHOOL_LEVELS.has(studentEducationLevel)) return true;
   if (!Array.isArray(teacherSubjects) || teacherSubjects.length === 0) return true;
 
-  const q = String(targetSubjectName || '').toLowerCase();
-  const matchedSub = teacherSubjects.find(
-    (s) =>
-      String(s.subjectName || '').toLowerCase() === q ||
-      q.includes(String(s.subjectName || '').toLowerCase()) ||
-      String(s.subjectName || '').toLowerCase().includes(q)
-  );
+  const matchedSub = teacherSubjects.find((s) => subjectsMatch(s.subjectName, targetSubjectName));
   const subsToCheck = matchedSub ? [matchedSub] : teacherSubjects;
 
   for (const sub of subsToCheck) {
@@ -126,10 +121,7 @@ export function scoreTeacherForStageSubject({
   const studentDistrict = String(roadmap?.goalInput?.district || profile?.location?.district || '').toLowerCase();
 
   const teacherSubs = Array.isArray(teacher.subjects) ? teacher.subjects : [];
-  const matchedSub = teacherSubs.find((s) => {
-    const sn = String(s.subjectName || '').toLowerCase();
-    return sn === targetSub || targetSub.includes(sn) || sn.includes(targetSub);
-  });
+  const matchedSub = teacherSubs.find((s) => subjectsMatch(s.subjectName, stageSubject.name));
 
   if (!matchedSub) {
     return null;

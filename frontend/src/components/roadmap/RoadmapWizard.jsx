@@ -5,6 +5,9 @@ import { roadmapAPI } from '../../api/roadmap';
 import {
   CAREER_GOAL_SUGGESTIONS,
   ESTIMATE_DISCLAIMER_TEXT,
+  SCHOOL_EDUCATION_LEVEL_SET,
+  SCHOOL_STREAM_PRESETS,
+  SCHOOL_SUBJECT_CHIPS,
   WIZARD_EDUCATION_LEVELS,
   buildWizardPayload,
   validateWizardForm,
@@ -24,10 +27,29 @@ export default function RoadmapWizard({
   const [errorMsg, setErrorMsg] = useState('');
 
   // Academic fields (synced to StudentProfile only if student enters them)
-  const [educationLevel, setEducationLevel] = useState(profile?.educationLevel || '');
-  const [stream, setStream] = useState(profile?.stream || profile?.twelfthMarks?.stream || '');
+  const [educationLevel, setEducationLevel] = useState(
+    goalInput.educationLevel || profile?.educationLevel || ''
+  );
+  const [stream, setStream] = useState(
+    goalInput.stream || profile?.stream || profile?.twelfthMarks?.stream || ''
+  );
+  const [focusSubjects, setFocusSubjects] = useState(
+    Array.isArray(goalInput.focusSubjects) ? goalInput.focusSubjects : []
+  );
   const [tenthPct, setTenthPct] = useState(profile?.tenthMarks?.percentage ?? '');
   const [twelfthPct, setTwelfthPct] = useState(profile?.twelfthMarks?.percentage ?? '');
+
+  const isSchoolStudent = SCHOOL_EDUCATION_LEVEL_SET.has(educationLevel);
+  const subjectChipOptions =
+    educationLevel === '9th' || educationLevel === '10th'
+      ? SCHOOL_SUBJECT_CHIPS.junior
+      : SCHOOL_SUBJECT_CHIPS.senior;
+
+  const toggleFocusSubject = (sub) => {
+    setFocusSubjects((prev) =>
+      prev.includes(sub) ? prev.filter((item) => item !== sub) : [...prev, sub]
+    );
+  };
 
   // Goal fields
   const [desiredCareer, setDesiredCareer] = useState(
@@ -117,6 +139,9 @@ export default function RoadmapWizard({
     const formObj = {
       desiredCareer,
       desiredCourse,
+      educationLevel,
+      stream,
+      focusSubjects,
       targetExams,
       district,
       state: stateName,
@@ -293,6 +318,60 @@ export default function RoadmapWizard({
             </div>
           </div>
 
+          {isSchoolStudent && (
+            <div className="bg-emerald-50/70 border border-emerald-200 rounded-2xl p-4 space-y-3">
+              {(educationLevel === '11th' || educationLevel === '12th') && (
+                <div>
+                  <label className="text-xs font-bold text-emerald-950 block mb-1.5">
+                    Quick Stream Select <span className="font-normal text-emerald-800">(Class 11–12, Optional)</span>
+                  </label>
+                  <div className="flex flex-wrap gap-1.5">
+                    {SCHOOL_STREAM_PRESETS.map((preset) => (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setStream(stream === preset ? '' : preset)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all ${
+                          stream.toLowerCase() === preset.toLowerCase()
+                            ? 'bg-emerald-600 text-white border-emerald-600'
+                            : 'bg-white text-zinc-700 border-zinc-200 hover:border-emerald-400'
+                        }`}
+                      >
+                        {preset}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div>
+                <label className="text-xs font-bold text-emerald-950 block mb-1.5">
+                  Subjects You Want to Study Now <span className="font-normal text-emerald-800">(Skippable — powers Class syllabus &amp; stage teacher matching)</span>
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  {subjectChipOptions.map((sub) => {
+                    const selected = focusSubjects.includes(sub);
+                    return (
+                      <button
+                        key={sub}
+                        type="button"
+                        onClick={() => toggleFocusSubject(sub)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-semibold border transition-all ${
+                          selected
+                            ? 'bg-teal-600 text-white border-teal-600'
+                            : 'bg-white text-zinc-700 border-zinc-200 hover:border-teal-400'
+                        }`}
+                      >
+                        {selected ? '✓ ' : '+ '}
+                        {sub}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          )}
+
           <div className="flex justify-end">
             <button
               type="button"
@@ -310,7 +389,12 @@ export default function RoadmapWizard({
         <div className="space-y-4">
           <div>
             <label className="text-xs font-bold text-zinc-700 block mb-1">
-              Desired Career / Dream Goal *
+              Desired Career / Dream Goal{' '}
+              {isSchoolStudent && (focusSubjects.length > 0 || stream.trim()) ? (
+                <span className="text-zinc-400 font-normal">(Optional — subjects/stream selected)</span>
+              ) : (
+                '*'
+              )}
             </label>
             <input
               type="text"

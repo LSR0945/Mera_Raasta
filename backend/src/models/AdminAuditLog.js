@@ -13,6 +13,15 @@ export const ADMIN_AUDIT_ACTIONS = [
   'SUSPEND_TEACHER',
   'REACTIVATE_TEACHER',
   'VIEW_AUDIT_LOGS',
+  'VIEW_RELATIONSHIPS',
+  'ASSIGN_STUDENT',
+  'REASSIGN_STUDENT',
+  'REMOVE_FROM_CLASS',
+  'REVEAL_CONTACT',
+  'RESOLVE_COMPLAINT',
+  'ISSUE_WARNING',
+  'RESTRICT_USER',
+  'LIFT_RESTRICTION',
   'SYSTEM_CONFIG_CHANGE',
 ];
 
@@ -23,7 +32,16 @@ const adminAuditLogSchema = new mongoose.Schema(
     action: { type: String, enum: ADMIN_AUDIT_ACTIONS, required: true, immutable: true },
     targetType: {
       type: String,
-      enum: ['User', 'TeacherProfile', 'TeacherVerification', 'System'],
+      enum: [
+        'User',
+        'TeacherProfile',
+        'TeacherVerification',
+        'ClassBatch',
+        'TeacherStudentAssignment',
+        'ModerationCase',
+        'ClassroomRestriction',
+        'System',
+      ],
       default: 'System',
       immutable: true,
     },

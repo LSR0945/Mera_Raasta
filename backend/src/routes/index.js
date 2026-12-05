@@ -16,6 +16,7 @@ import collegeRoutes from './college.routes.js';
 import locationRoutes from './location.routes.js';
 import teacherRoutes from './teacher.routes.js';
 import adminRoutes from './admin.routes.js';
+import classroomRoutes from './classroom.routes.js';
 
 const router = Router();
 router.get('/health', (req, res) => {
@@ -23,5 +24,5 @@ router.get('/health', (req, res) => {
   const dbStates = { 0: 'disconnected', 1: 'connected', 2: 'connecting', 3: 'disconnecting' };
   res.status(200).json({ success: true, api: 'ok', database: dbStates[dbState] || 'unknown', timestamp: new Date().toISOString() });
 });
-router.use(authRoutes, profileRoutes, careerRoutes, educationRoutes, roadmapRoutes, careerReadinessRoutes, aiCommunityRoutes, lmsQuizRoutes, passwordResetRoutes, parentRoutes, mentorRoutes, activityRoutes, collegeRoutes, locationRoutes, teacherRoutes, adminRoutes);
+router.use(authRoutes, profileRoutes, careerRoutes, educationRoutes, roadmapRoutes, careerReadinessRoutes, aiCommunityRoutes, lmsQuizRoutes, passwordResetRoutes, parentRoutes, mentorRoutes, activityRoutes, collegeRoutes, locationRoutes, teacherRoutes, adminRoutes, classroomRoutes);
 export default router;

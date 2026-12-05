@@ -17,9 +17,11 @@ const ParentDashboard = lazy(() => import('./pages/dashboard/ParentDashboard'));
 const MentorDashboard = lazy(() => import('./pages/dashboard/MentorDashboard'));
 const TeacherDashboard = lazy(() => import('./pages/dashboard/TeacherDashboard'));
 const TeacherProfilePage = lazy(() => import('./pages/dashboard/TeacherProfilePage'));
+const TeacherClassroomPage = lazy(() => import('./pages/dashboard/TeacherClassroomPage'));
 const TeachersDirectoryPage = lazy(() => import('./pages/dashboard/TeachersDirectoryPage'));
 const TeacherPublicProfilePage = lazy(() => import('./pages/dashboard/TeacherPublicProfilePage'));
 const AdminFoundationPage = lazy(() => import('./pages/dashboard/AdminFoundationPage'));
+const SafetyReportPage = lazy(() => import('./pages/dashboard/SafetyReportPage'));
 
 const ProfilePage = lazy(() => import('./pages/dashboard/ProfilePage'));
 const OnboardingPage = lazy(() => import('./pages/dashboard/OnboardingPage'));
@@ -90,6 +92,8 @@ export default function App() {
           <Route path="/dashboard/teachers" element={<TeachersDirectoryPage />} />
           <Route path="/dashboard/teachers/:id" element={<TeacherPublicProfilePage />} />
           <Route path="/dashboard/teacher/profile" element={<TeacherProfilePage />} />
+          <Route path="/dashboard/teacher/classroom" element={<TeacherClassroomPage />} />
+          <Route path="/dashboard/safety-report" element={<SafetyReportPage />} />
           <Route path="/dashboard/admin" element={<AdminFoundationPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />

@@ -30,6 +30,7 @@ export default function DashboardLayout() {
     { to: '/dashboard/career-readiness', label: t('careerReadiness'), icon: '💼' },
     { to: '/dashboard/resume-interview', label: t('resumeInterview'), icon: '📄' },
     { to: '/dashboard/ai-community', label: t('aiCoach'), icon: '🤖' },
+    { to: '/dashboard/safety-report', label: 'Safety Report', icon: '🛡️' },
     { to: '/dashboard/profile', label: t('profile'), icon: '👤' },
   ];
 
@@ -39,6 +40,7 @@ export default function DashboardLayout() {
     { to: '/dashboard/children/progress', label: t('progressReports'), icon: '📊' },
     { to: '/dashboard/education', label: t('education'), icon: '📚' },
     { to: '/dashboard/ai-community', label: t('aiCoach'), icon: '🤖' },
+    { to: '/dashboard/safety-report', label: 'Safety Report', icon: '🛡️' },
     { to: '/dashboard/profile', label: t('profile'), icon: '👤' },
   ];
 
@@ -77,9 +79,10 @@ export default function DashboardLayout() {
 
   const TEACHER_NAV = [
     { to: '/dashboard', label: t('dashboard'), icon: '🏠', exact: true },
+    { to: '/dashboard/teacher/classroom', label: 'Classroom & Students', icon: '🏫' },
     { to: '/dashboard/teacher/profile', label: 'Teacher Profile & Docs', icon: '👩‍🏫' },
     { to: '/dashboard/teachers', label: 'Teacher Directory', icon: '📋' },
-    { to: '/dashboard/ai-community', label: t('aiCoach'), icon: '🤖' },
+    { to: '/dashboard/safety-report', label: 'Safety Report', icon: '🛡️' },
     { to: '/dashboard/profile', label: t('profile'), icon: '👤' },
   ];
 

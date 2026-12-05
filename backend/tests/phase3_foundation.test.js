@@ -19,6 +19,8 @@ import TeacherProfile from '../src/models/TeacherProfile.js';
 import TeacherVerification from '../src/models/TeacherVerification.js';
 import TeacherAvailability from '../src/models/TeacherAvailability.js';
 import TeacherReview from '../src/models/TeacherReview.js';
+import TeacherStudentAssignment from '../src/models/TeacherStudentAssignment.js';
+import ModerationCase from '../src/models/ModerationCase.js';
 import Activity from '../src/models/Activity.js';
 
 import { checkDuplicateAdmins, bootstrapSuperAdmin } from '../src/utils/bootstrapAdmin.js';
@@ -306,6 +308,8 @@ test('Phase 3 API Integration: Role Escalation, Super Admin Security, Teacher Pr
     sort() { return this; },
     limit: async () => [],
   }));
+  t.mock.method(TeacherStudentAssignment, 'countDocuments', async () => 0);
+  t.mock.method(ModerationCase, 'countDocuments', async () => 0);
 
   await withServer(async (baseUrl) => {
     // 1. Public signup with role: 'admin' rejected with 400

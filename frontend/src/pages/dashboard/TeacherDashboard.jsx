@@ -53,12 +53,20 @@ export default function TeacherDashboard() {
             Manage your subjects, syllabus expertise, weekly availability, and private verification documents.
           </p>
         </div>
-        <Link
-          to="/dashboard/teacher/profile"
-          className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-xs"
-        >
-          Manage Teacher Profile &amp; Verification →
-        </Link>
+        <div className="flex gap-2.5 flex-wrap">
+          <Link
+            to="/dashboard/teacher/classroom"
+            className="px-5 py-2.5 rounded-xl bg-zinc-900 text-white text-sm font-bold hover:bg-zinc-800 shadow-xs"
+          >
+            Classroom &amp; Students →
+          </Link>
+          <Link
+            to="/dashboard/teacher/profile"
+            className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-bold hover:bg-emerald-700 shadow-xs"
+          >
+            Profile &amp; Verification →
+          </Link>
+        </div>
       </div>
 
       {error && (

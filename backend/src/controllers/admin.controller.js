@@ -1,0 +1,295 @@
+import mongoose from 'mongoose';
+import User from '../models/User.js';
+import TeacherProfile from '../models/TeacherProfile.js';
+import TeacherVerification from '../models/TeacherVerification.js';
+import TeacherAvailability from '../models/TeacherAvailability.js';
+import AdminAuditLog, { recordAdminAudit } from '../models/AdminAuditLog.js';
+import { AppError, escapeRegex } from '../utils/helpers.js';
+
+// ═══ Real Database Statistics (System 13 Foundation) ═══
+// GET /api/v1/admin/foundation/stats
+export const getFoundationStats = async (req, res, next) => {
+  try {
+    const [
+      totalStudents,
+      totalParents,
+      totalMentors,
+      totalTeachers,
+      verifiedTeachers,
+      pendingTeachers,
+      rejectedTeachers,
+      suspendedTeachers,
+      pendingVerifications,
+      totalAuditLogs,
+    ] = await Promise.all([
+      User.countDocuments({ role: 'student' }),
+      User.countDocuments({ role: 'parent' }),
+      User.countDocuments({ role: 'mentor' }),
+      TeacherProfile.countDocuments({}),
+      TeacherProfile.countDocuments({ isVerified: true, verificationStatus: 'verified' }),
+      TeacherProfile.countDocuments({ verificationStatus: 'pending_review' }),
+      TeacherProfile.countDocuments({ verificationStatus: 'rejected' }),
+      TeacherProfile.countDocuments({ accountStatus: 'suspended' }),
+      TeacherVerification.countDocuments({ submissionStatus: 'submitted' }),
+      AdminAuditLog.countDocuments({}),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        stats: {
+          users: {
+            students: totalStudents,
+            parents: totalParents,
+            mentors: totalMentors,
+            teachers: totalTeachers,
+          },
+          teachers: {
+            total: totalTeachers,
+            verified: verifiedTeachers,
+            pendingReview: pendingTeachers,
+            rejected: rejectedTeachers,
+            suspended: suspendedTeachers,
+            pendingVerifications,
+          },
+          auditLogsCount: totalAuditLogs,
+        },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ═══ Admin Teacher Directory ═══
+// GET /api/v1/admin/teachers
+export const listAdminTeachers = async (req, res, next) => {
+  try {
+    const { verificationStatus, accountStatus, search, page = 1, limit = 20 } = req.query;
+    const filter = {};
+    if (verificationStatus) filter.verificationStatus = String(verificationStatus).trim();
+    if (accountStatus) filter.accountStatus = String(accountStatus).trim();
+    if (search) {
+      const rx = escapeRegex(String(search).trim());
+      filter.$or = [
+        { displayName: { $regex: rx, $options: 'i' } },
+        { highestQualification: { $regex: rx, $options: 'i' } },
+        { 'subjects.subjectName': { $regex: rx, $options: 'i' } },
+      ];
+    }
+
+    const parsedPage = Math.max(1, Number.parseInt(page, 10) || 1);
+    const parsedLimit = Math.min(50, Math.max(1, Number.parseInt(limit, 10) || 20));
+    const skip = (parsedPage - 1) * parsedLimit;
+
+    const [teachers, total] = await Promise.all([
+      TeacherProfile.find(filter)
+        .populate('user', 'name email isActive isEmailVerified createdAt')
+        .sort({ updatedAt: -1 })
+        .skip(skip)
+        .limit(parsedLimit),
+      TeacherProfile.countDocuments(filter),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        teachers,
+        pagination: { total, page: parsedPage, pages: Math.ceil(total / parsedLimit) },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ═══ Admin Teacher Detail + Private Verification Docs (Audit Logged) ═══
+// GET /api/v1/admin/teachers/:id
+export const getAdminTeacherDetail = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return next(new AppError('Invalid teacher ID', 400));
+    }
+
+    const teacher = await TeacherProfile.findById(id).populate('user', 'name email phone isActive isEmailVerified');
+    if (!teacher) {
+      return next(new AppError('Teacher profile not found', 404));
+    }
+
+    const [verification, availability] = await Promise.all([
+      TeacherVerification.findOne({ teacherProfile: teacher._id }),
+      TeacherAvailability.findOne({ teacherProfile: teacher._id }),
+    ]);
+
+    await recordAdminAudit({
+      actor: req.user._id,
+      actorRole: req.user.role,
+      action: verification ? 'VIEW_VERIFICATION_DOCS' : 'VIEW_TEACHER',
+      targetType: 'TeacherProfile',
+      targetId: teacher._id,
+      metadata: { displayName: teacher.displayName, hasVerificationDocs: Boolean(verification) },
+      req,
+      outcome: 'SUCCESS',
+    });
+
+    res.status(200).json({
+      success: true,
+      data: { teacher, verification, availability },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ═══ Admin Verify / Reject Teacher ═══
+// PATCH /api/v1/admin/teachers/:id/verify
+export const verifyAdminTeacher = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return next(new AppError('Invalid teacher ID', 400));
+    }
+
+    const { decision, remarks = '' } = req.body || {};
+    if (!['verified', 'rejected'].includes(decision)) {
+      return next(new AppError("decision must be 'verified' or 'rejected'", 400));
+    }
+    const cleanRemarks = String(remarks || '').trim();
+    if (decision === 'rejected' && !cleanRemarks) {
+      return next(new AppError('Remarks are required when rejecting teacher verification', 400));
+    }
+
+    const teacher = await TeacherProfile.findById(id);
+    if (!teacher) {
+      return next(new AppError('Teacher profile not found', 404));
+    }
+
+    teacher.verificationStatus = decision;
+    teacher.isVerified = decision === 'verified' && teacher.accountStatus === 'active';
+    teacher.verifiedAt = decision === 'verified' ? new Date() : undefined;
+    teacher.verifiedBy = req.user._id;
+    teacher.verificationRemarks = cleanRemarks;
+    await teacher.save();
+
+    await TeacherVerification.findOneAndUpdate(
+      { teacherProfile: teacher._id },
+      {
+        $set: {
+          submissionStatus: decision === 'verified' ? 'approved' : 'rejected',
+          reviewedAt: new Date(),
+          reviewedBy: req.user._id,
+          reviewerRemarks: cleanRemarks,
+        },
+      }
+    );
+
+    await recordAdminAudit({
+      actor: req.user._id,
+      actorRole: req.user.role,
+      action: decision === 'verified' ? 'VERIFY_TEACHER' : 'REJECT_TEACHER',
+      targetType: 'TeacherProfile',
+      targetId: teacher._id,
+      metadata: { displayName: teacher.displayName, remarks: cleanRemarks },
+      req,
+      outcome: 'SUCCESS',
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Teacher ${decision === 'verified' ? 'verified' : 'rejected'} successfully.`,
+      data: { teacher },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ═══ Admin Suspend / Reactivate Teacher ═══
+// PATCH /api/v1/admin/teachers/:id/status
+export const updateAdminTeacherStatus = async (req, res, next) => {
+  try {
+    const { id } = req.params;
+    if (!mongoose.Types.ObjectId.isValid(id)) {
+      return next(new AppError('Invalid teacher ID', 400));
+    }
+
+    const { accountStatus, reason = '' } = req.body || {};
+    if (!['active', 'suspended'].includes(accountStatus)) {
+      return next(new AppError("accountStatus must be 'active' or 'suspended'", 400));
+    }
+    const cleanReason = String(reason || '').trim();
+    if (!cleanReason) {
+      return next(new AppError('A reason is required to suspend or reactivate a teacher account', 400));
+    }
+
+    const teacher = await TeacherProfile.findById(id);
+    if (!teacher) {
+      return next(new AppError('Teacher profile not found', 404));
+    }
+
+    teacher.accountStatus = accountStatus;
+    if (accountStatus === 'suspended') {
+      teacher.isVerified = false;
+      teacher.verificationStatus = 'suspended';
+    } else if (teacher.verificationStatus === 'suspended') {
+      teacher.verificationStatus = teacher.verifiedAt ? 'verified' : 'unverified';
+      teacher.isVerified = Boolean(teacher.verifiedAt);
+    }
+    teacher.verificationRemarks = cleanReason;
+    await teacher.save();
+
+    await recordAdminAudit({
+      actor: req.user._id,
+      actorRole: req.user.role,
+      action: accountStatus === 'suspended' ? 'SUSPEND_TEACHER' : 'REACTIVATE_TEACHER',
+      targetType: 'TeacherProfile',
+      targetId: teacher._id,
+      metadata: { displayName: teacher.displayName, reason: cleanReason },
+      req,
+      outcome: 'SUCCESS',
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Teacher account marked as ${accountStatus}.`,
+      data: { teacher },
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ═══ Immutable Admin Audit Logs Viewer ═══
+// GET /api/v1/admin/audit-logs
+export const listAuditLogs = async (req, res, next) => {
+  try {
+    const { action, outcome, page = 1, limit = 30 } = req.query;
+    const filter = {};
+    if (action) filter.action = String(action).trim();
+    if (outcome) filter.outcome = String(outcome).trim();
+
+    const parsedPage = Math.max(1, Number.parseInt(page, 10) || 1);
+    const parsedLimit = Math.min(100, Math.max(1, Number.parseInt(limit, 10) || 30));
+    const skip = (parsedPage - 1) * parsedLimit;
+
+    const [logs, total] = await Promise.all([
+      AdminAuditLog.find(filter)
+        .populate('actor', 'name email role')
+        .sort({ timestamp: -1 })
+        .skip(skip)
+        .limit(parsedLimit),
+      AdminAuditLog.countDocuments(filter),
+    ]);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        logs,
+        pagination: { total, page: parsedPage, pages: Math.ceil(total / parsedLimit) },
+      },
+    });
+  } catch (error) {
+    next(error);
+  }
+};

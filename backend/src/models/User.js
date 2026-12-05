@@ -5,7 +5,7 @@ const userSchema = new mongoose.Schema({
   name: { type: String, required: true, trim: true },
   email: { type: String, required: true, unique: true, lowercase: true, trim: true },
   password: { type: String, required: true, select: false },
-  role: { type: String, enum: ['student', 'parent', 'mentor', 'admin'], default: 'student' },
+  role: { type: String, enum: ['student', 'parent', 'mentor', 'teacher', 'admin'], default: 'student' },
   avatar: { type: String },
   phone: { type: String },
   isActive: { type: Boolean, default: true },
@@ -38,5 +38,11 @@ userSchema.pre('save', async function (next) {
 userSchema.methods.comparePassword = async function (candidatePassword) {
   return bcrypt.compare(candidatePassword, this.password);
 };
+
+// Database-level Single Super Admin Invariant: at most one user can hold role === 'admin'
+userSchema.index(
+  { role: 1 },
+  { unique: true, partialFilterExpression: { role: 'admin' }, name: 'unique_single_super_admin' }
+);
 
 export default mongoose.model('User', userSchema);

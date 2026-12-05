@@ -1,5 +1,6 @@
 import crypto from 'crypto';
 import User from '../models/User.js';
+import { recordAdminAudit } from '../models/AdminAuditLog.js';
 import { AppError, generateTokens, verifyRefreshToken } from '../utils/helpers.js';
 import { sendEmail, welcomeEmail, otpEmail, resetTransporter, isEmailConfigured } from '../utils/sendEmail.js';
 import { config } from '../config/env.js';
@@ -46,7 +47,16 @@ async function issueOtp(user) {
 
 export const register = async (req, res, next) => {
   try {
-    const { name, password, role } = req.body;
+    const { name, password } = req.body;
+    const requestedRole = req.body.role;
+    const allowedSignupRoles = ['student', 'parent', 'mentor', 'teacher'];
+    if (requestedRole !== undefined && !allowedSignupRoles.includes(requestedRole)) {
+      return next(new AppError('Invalid or prohibited role. Public admin registration is not allowed.', 400));
+    }
+    if (req.body?.permissions !== undefined || req.body?.isActive !== undefined || req.body?.isEmailVerified !== undefined) {
+      return next(new AppError('Privileged account attributes cannot be set during signup.', 400));
+    }
+    const role = requestedRole || 'student';
     const email = String(req.body.email || '').trim().toLowerCase();
     const existingUser = await User.findOne({ email }).select('+password');
     if (existingUser && existingUser.isEmailVerified) {
@@ -253,7 +263,21 @@ export const login = async (req, res, next) => {
   try {
     const { email, password } = req.body;
     const user = await User.findOne({ email }).select('+password');
-    if (!user || !(await user.comparePassword(password))) return next(new AppError('Invalid email or password', 401));
+    if (!user || !(await user.comparePassword(password))) {
+      if (user && user.role === 'admin') {
+        await recordAdminAudit({
+          actor: user._id,
+          actorRole: 'admin',
+          action: 'FAILED_LOGIN',
+          targetType: 'User',
+          targetId: user._id,
+          metadata: { email: user.email },
+          req,
+          outcome: 'FAILURE',
+        });
+      }
+      return next(new AppError('Invalid email or password', 401));
+    }
     if (!user.isActive) return next(new AppError('Account deactivated', 403));
 
     // Email verify nahi hua to login block
@@ -269,6 +293,18 @@ export const login = async (req, res, next) => {
     const { accessToken, refreshToken } = generateTokens(user._id);
     await User.findByIdAndUpdate(user._id, { refreshToken, lastLogin: new Date() });
     logActivity(user._id, 'Logged in', 'login', { email });
+    if (user.role === 'admin') {
+      await recordAdminAudit({
+        actor: user._id,
+        actorRole: 'admin',
+        action: 'LOGIN',
+        targetType: 'User',
+        targetId: user._id,
+        metadata: { email: user.email },
+        req,
+        outcome: 'SUCCESS',
+      });
+    }
     res.cookie('refreshToken', refreshToken, { httpOnly: true, secure: config.nodeEnv === 'production', sameSite: config.nodeEnv === 'production' ? 'none' : 'lax', maxAge: 7 * 24 * 60 * 60 * 1000 });
     res.status(200).json({ success: true, message: 'Login successful', data: { user: { id: user._id, name: user.name, email: user.email, role: user.role }, accessToken } });
   } catch (error) { next(error); }
@@ -303,6 +339,14 @@ export const getMe = async (req, res) => {
 
 export const updateProfile = async (req, res, next) => {
   try {
+    if (
+      req.body?.role !== undefined ||
+      req.body?.permissions !== undefined ||
+      req.body?.isActive !== undefined ||
+      req.body?.isEmailVerified !== undefined
+    ) {
+      return next(new AppError('Role and privilege fields cannot be modified via profile updates', 400));
+    }
     const allowedFields = ['name', 'phone', 'class', 'subjects', 'expertise', 'bio', 'avatar'];
     const updates = {};
     allowedFields.forEach((field) => { if (req.body[field] !== undefined) updates[field] = req.body[field]; });

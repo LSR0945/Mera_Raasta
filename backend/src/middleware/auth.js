@@ -1,6 +1,7 @@
 import jwt from 'jsonwebtoken';
 import { config } from '../config/env.js';
 import User from '../models/User.js';
+import { recordAdminAudit } from '../models/AdminAuditLog.js';
 import { AppError } from '../utils/helpers.js';
 
 export const authenticate = async (req, res, next) => {
@@ -18,6 +19,27 @@ export const authenticate = async (req, res, next) => {
 };
 
 export const authorize = (...roles) => (req, res, next) => {
-  if (!roles.includes(req.user.role)) return next(new AppError('Insufficient permissions', 403));
+  if (!req.user || !roles.includes(req.user.role)) {
+    return next(new AppError('Insufficient permissions', 403));
+  }
+  next();
+};
+
+export const requireSuperAdmin = async (req, res, next) => {
+  if (!req.user) {
+    return next(new AppError('Authentication required', 401));
+  }
+  if (req.user.role !== 'admin' || !req.user.isActive) {
+    await recordAdminAudit({
+      actor: req.user._id,
+      actorRole: req.user.role || 'unknown',
+      action: 'UNAUTHORIZED_ADMIN_PROBE',
+      targetType: 'System',
+      metadata: { path: req.originalUrl, method: req.method },
+      req,
+      outcome: 'DENIED',
+    });
+    return next(new AppError('Super Admin access required', 403));
+  }
   next();
 };

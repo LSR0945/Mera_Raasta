@@ -25,6 +25,7 @@ export default function DashboardLayout() {
     { to: '/dashboard/careers/recommendations', label: t('recommendations'), icon: '⭐' },
     { to: '/dashboard/education', label: t('education'), icon: '📚' },
     { to: '/dashboard/roadmap', label: t('roadmap'), icon: '🗺️' },
+    { to: '/dashboard/teachers', label: 'Verified Teachers', icon: '👩‍🏫' },
     { to: '/dashboard/nearby-colleges', label: 'Nearby Colleges', icon: '🏛️' },
     { to: '/dashboard/career-readiness', label: t('careerReadiness'), icon: '💼' },
     { to: '/dashboard/resume-interview', label: t('resumeInterview'), icon: '📄' },
@@ -74,8 +75,35 @@ export default function DashboardLayout() {
     { to: '/dashboard/profile', label: t('profile'), icon: '👤' },
   ];
 
-  const NAV_MAP = { student: STUDENT_NAV, parent: PARENT_NAV, mentor: MENTOR_NAV };
-  const BOTTOM_NAV_MAP = { student: STUDENT_BOTTOM_NAV, parent: PARENT_BOTTOM_NAV, mentor: MENTOR_BOTTOM_NAV };
+  const TEACHER_NAV = [
+    { to: '/dashboard', label: t('dashboard'), icon: '🏠', exact: true },
+    { to: '/dashboard/teacher/profile', label: 'Teacher Profile & Docs', icon: '👩‍🏫' },
+    { to: '/dashboard/teachers', label: 'Teacher Directory', icon: '📋' },
+    { to: '/dashboard/ai-community', label: t('aiCoach'), icon: '🤖' },
+    { to: '/dashboard/profile', label: t('profile'), icon: '👤' },
+  ];
+
+  const ADMIN_NAV = [
+    { to: '/dashboard/admin', label: 'Super Admin Control', icon: '🛡️' },
+    { to: '/dashboard/teachers', label: 'Public Teacher View', icon: '👩‍🏫' },
+    { to: '/dashboard/profile', label: t('profile'), icon: '👤' },
+  ];
+
+  const TEACHER_BOTTOM_NAV = [
+    { to: '/dashboard', label: t('dashboard'), icon: '🏠', exact: true },
+    { to: '/dashboard/teacher/profile', label: 'My Profile', icon: '👩‍🏫' },
+    { to: '/dashboard/teachers', label: 'Directory', icon: '📋' },
+    { to: '/dashboard/profile', label: t('profile'), icon: '👤' },
+  ];
+
+  const ADMIN_BOTTOM_NAV = [
+    { to: '/dashboard/admin', label: 'Admin', icon: '🛡️' },
+    { to: '/dashboard/teachers', label: 'Teachers', icon: '👩‍🏫' },
+    { to: '/dashboard/profile', label: t('profile'), icon: '👤' },
+  ];
+
+  const NAV_MAP = { student: STUDENT_NAV, parent: PARENT_NAV, mentor: MENTOR_NAV, teacher: TEACHER_NAV, admin: ADMIN_NAV };
+  const BOTTOM_NAV_MAP = { student: STUDENT_BOTTOM_NAV, parent: PARENT_BOTTOM_NAV, mentor: MENTOR_BOTTOM_NAV, teacher: TEACHER_BOTTOM_NAV, admin: ADMIN_BOTTOM_NAV };
   const ROLE_CONFIG = {
     student: {
       gradient: 'from-emerald-600 to-teal-600',
@@ -97,6 +125,20 @@ export default function DashboardLayout() {
       badge: 'bg-teal-50 text-teal-700 border-teal-200',
       accentBg: '#0d9488',
       labelEn: 'Mentor',
+    },
+    teacher: {
+      gradient: 'from-emerald-600 to-teal-700',
+      activeBg: 'bg-emerald-50 text-emerald-800 font-semibold border border-emerald-200/80',
+      badge: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+      accentBg: '#059669',
+      labelEn: 'Teacher',
+    },
+    admin: {
+      gradient: 'from-zinc-800 to-zinc-900',
+      activeBg: 'bg-zinc-100 text-zinc-900 font-semibold border border-zinc-300',
+      badge: 'bg-zinc-100 text-zinc-900 border-zinc-300',
+      accentBg: '#18181b',
+      labelEn: 'Super Admin',
     },
   };
 

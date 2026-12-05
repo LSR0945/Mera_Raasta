@@ -114,6 +114,13 @@ export const getProfile = async (req, res, next) => {
 
 export const upsertProfile = async (req, res, next) => {
   try {
+    if (
+      req.body?.role !== undefined ||
+      req.body?.permissions !== undefined ||
+      req.body?.isActive !== undefined
+    ) {
+      return next(new AppError('Role or privilege modification is prohibited', 400));
+    }
     const updates = buildProfileUpdates(req.body || {}, req.user._id);
     let profile = await StudentProfile.findOne({ user: req.user._id });
     if (!profile) {
@@ -137,6 +144,13 @@ export const deleteProfile = async (req, res, next) => {
 
 export const completeOnboarding = async (req, res, next) => {
   try {
+    if (
+      req.body?.role !== undefined ||
+      req.body?.permissions !== undefined ||
+      req.body?.isActive !== undefined
+    ) {
+      return next(new AppError('Role or privilege modification is prohibited', 400));
+    }
     const updates = buildProfileUpdates(req.body || {}, req.user._id, { onboardingCompleted: true });
     let profile = await StudentProfile.findOne({ user: req.user._id });
     if (!profile) {

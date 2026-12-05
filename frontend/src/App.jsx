@@ -15,6 +15,11 @@ const VerifyEmailPage = lazy(() => import('./pages/auth/VerifyEmailPage'));
 const StudentDashboard = lazy(() => import('./pages/dashboard/StudentDashboard'));
 const ParentDashboard = lazy(() => import('./pages/dashboard/ParentDashboard'));
 const MentorDashboard = lazy(() => import('./pages/dashboard/MentorDashboard'));
+const TeacherDashboard = lazy(() => import('./pages/dashboard/TeacherDashboard'));
+const TeacherProfilePage = lazy(() => import('./pages/dashboard/TeacherProfilePage'));
+const TeachersDirectoryPage = lazy(() => import('./pages/dashboard/TeachersDirectoryPage'));
+const TeacherPublicProfilePage = lazy(() => import('./pages/dashboard/TeacherPublicProfilePage'));
+const AdminFoundationPage = lazy(() => import('./pages/dashboard/AdminFoundationPage'));
 
 const ProfilePage = lazy(() => import('./pages/dashboard/ProfilePage'));
 const OnboardingPage = lazy(() => import('./pages/dashboard/OnboardingPage'));
@@ -41,6 +46,8 @@ const PublicRoute = ({ children }) => { const { user, loading } = useAuth(); if 
 
 function RoleDashboard() {
   const { user } = useAuth();
+  if (user?.role === 'admin') return <AdminFoundationPage />;
+  if (user?.role === 'teacher') return <TeacherDashboard />;
   if (user?.role === 'parent') return <ParentDashboard />;
   if (user?.role === 'mentor') return <MentorDashboard />;
   return <StudentDashboard />;
@@ -80,6 +87,10 @@ export default function App() {
           <Route path="/dashboard/students" element={<MentorStudentsPage />} />
           <Route path="/dashboard/students/:studentId" element={<MentorStudentDetailPage />} />
           <Route path="/dashboard/reviews" element={<MentorReviewsPage />} />
+          <Route path="/dashboard/teachers" element={<TeachersDirectoryPage />} />
+          <Route path="/dashboard/teachers/:id" element={<TeacherPublicProfilePage />} />
+          <Route path="/dashboard/teacher/profile" element={<TeacherProfilePage />} />
+          <Route path="/dashboard/admin" element={<AdminFoundationPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>

@@ -12,8 +12,20 @@ router.post('/auth/register', authLimiter, sanitizeInput, [
   body('name').trim().notEmpty().withMessage('Name is required'),
   body('email').isEmail().withMessage('Valid email required').normalizeEmail(),
   body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
-  body('role').optional().isIn(['student', 'parent', 'mentor']),
+  body('role').optional().isIn(['student', 'parent', 'mentor', 'teacher']).withMessage('Invalid role. Admin registration is prohibited.'),
 ], validate, register);
+
+router.post('/auth/register-teacher', authLimiter, sanitizeInput, [
+  body('name').trim().notEmpty().withMessage('Name is required'),
+  body('email').isEmail().withMessage('Valid email required').normalizeEmail(),
+  body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters'),
+], validate, (req, res, next) => {
+  if (req.body?.role !== undefined && req.body.role !== 'teacher') {
+    return res.status(400).json({ success: false, message: 'Invalid role for teacher registration' });
+  }
+  req.body.role = 'teacher';
+  return register(req, res, next);
+});
 
 router.post('/auth/login', authLimiter, sanitizeInput, [
   body('email').isEmail().withMessage('Valid email required').normalizeEmail(),

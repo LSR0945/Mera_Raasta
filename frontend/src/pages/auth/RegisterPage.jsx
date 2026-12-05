@@ -20,6 +20,7 @@ export default function RegisterPage() {
     { value: 'student', label: 'Student', icon: '🎓', desc: 'Explore careers & get guidance', activeBg: 'bg-emerald-50 border-emerald-500', iconBg: 'bg-emerald-50 border-emerald-200', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
     { value: 'parent', label: 'Parent', icon: '👨‍👩‍👧', desc: "Track your child's progress", activeBg: 'bg-amber-50 border-amber-500', iconBg: 'bg-amber-50 border-amber-200', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
     { value: 'mentor', label: 'Mentor', icon: '🧑‍🏫', desc: 'Guide & mentor students', activeBg: 'bg-teal-50 border-teal-500', iconBg: 'bg-teal-50 border-teal-200', badge: 'bg-teal-50 text-teal-700 border-teal-200' },
+    { value: 'teacher', label: 'Teacher', icon: '👩‍🏫', desc: 'Teach subjects & verify expertise', activeBg: 'bg-emerald-50 border-emerald-500', iconBg: 'bg-emerald-50 border-emerald-200', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
   ];
 
   const passwordStrength = (p) => { let s = 0; if (p.length >= 8) s++; if (/[A-Z]/.test(p)) s++; if (/[0-9]/.test(p)) s++; if (/[^A-Za-z0-9]/.test(p)) s++; return s; };
@@ -100,7 +101,7 @@ export default function RegisterPage() {
             </div>
 
             <div className="grid grid-cols-3 gap-4">
-              {[{ n: '3 Roles', l: 'Student · Parent · Mentor' }, { n: 'AISHE', l: 'College Directory' }, { n: 'EN / HI', l: 'Bilingual Support' }].map((s, i) => (
+              {[{ n: '4 Roles', l: 'Student · Parent · Mentor · Teacher' }, { n: 'AISHE', l: 'College Directory' }, { n: 'EN / HI', l: 'Bilingual Support' }].map((s, i) => (
                 <div key={i} className="bg-white rounded-2xl p-4 text-center border border-zinc-200/90 shadow-xs">
                   <p className="text-base font-extrabold text-zinc-900">{s.n}</p>
                   <p className="text-[11px] text-zinc-500 mt-0.5">{s.l}</p>

@@ -9,6 +9,7 @@ import RoadmapStagesView from '../../components/roadmap/RoadmapStagesView';
 import PlanAlternativesPanel from '../../components/roadmap/PlanAlternativesPanel';
 import StudyTimetableView from '../../components/roadmap/StudyTimetableView';
 import NextBestActionPanel from '../../components/roadmap/NextBestActionPanel';
+import StageTeacherMatcherPanel from '../../components/roadmap/StageTeacherMatcherPanel';
 import WhatIfSimulatorCard from '../../components/career/WhatIfSimulatorCard';
 import EligibilityCheckerCard from '../../components/career/EligibilityCheckerCard';
 import { ESTIMATE_DISCLAIMER_TEXT } from '../../utils/phase2Helpers';
@@ -446,6 +447,7 @@ export default function RoadmapPage() {
           {[
             { id: 'steps', label: `Steps (${nodes.length})` },
             { id: 'stages', label: `Stages & Syllabus (${roadmap?.stages?.length || 0})` },
+            { id: 'teachers', label: 'Stage Teachers & Booking' },
             { id: 'plans', label: 'Plan A / B / C' },
             { id: 'timetable', label: 'Study Timetable' },
             { id: 'nba', label: 'Next Best Action' },
@@ -467,6 +469,7 @@ export default function RoadmapPage() {
         </div>
 
         {activeTab === 'stages' && <RoadmapStagesView stages={roadmap?.stages || []} />}
+        {activeTab === 'teachers' && <StageTeacherMatcherPanel roadmap={roadmap} />}
         {activeTab === 'plans' && (
           <PlanAlternativesPanel planAlternatives={roadmap?.planAlternatives} disclaimer={roadmap?.disclaimer} />
         )}

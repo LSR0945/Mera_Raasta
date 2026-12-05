@@ -79,6 +79,7 @@ export default function DashboardLayout() {
 
   const TEACHER_NAV = [
     { to: '/dashboard', label: t('dashboard'), icon: '🏠', exact: true },
+    { to: '/dashboard/teacher/enrollments', label: 'Demos & Enrollments', icon: '📩' },
     { to: '/dashboard/teacher/classroom', label: 'Classroom & Students', icon: '🏫' },
     { to: '/dashboard/teacher/profile', label: 'Teacher Profile & Docs', icon: '👩‍🏫' },
     { to: '/dashboard/teachers', label: 'Teacher Directory', icon: '📋' },

@@ -9,6 +9,9 @@ import StudentContactPermission from '../models/StudentContactPermission.js';
 import SensitiveDataAccessLog from '../models/SensitiveDataAccessLog.js';
 import ModerationCase from '../models/ModerationCase.js';
 import ClassroomRestriction from '../models/ClassroomRestriction.js';
+import TeacherDemoBooking from '../models/TeacherDemoBooking.js';
+import StudentTeacherEnrollment from '../models/StudentTeacherEnrollment.js';
+import TeacherSubjectWaitlist from '../models/TeacherSubjectWaitlist.js';
 import AdminAuditLog, { recordAdminAudit } from '../models/AdminAuditLog.js';
 import { isMinorStudent } from './classroom.controller.js';
 import { AppError, escapeRegex } from '../utils/helpers.js';
@@ -30,6 +33,10 @@ export const getFoundationStats = async (req, res, next) => {
       totalAuditLogs,
       activeAssignments,
       openComplaints,
+      activeEnrollments,
+      pendingEnrollments,
+      pendingDemoBookings,
+      waitingWaitlistCount,
     ] = await Promise.all([
       User.countDocuments({ role: 'student' }),
       User.countDocuments({ role: 'parent' }),
@@ -43,6 +50,10 @@ export const getFoundationStats = async (req, res, next) => {
       AdminAuditLog.countDocuments({}),
       TeacherStudentAssignment.countDocuments({ status: 'active' }),
       ModerationCase.countDocuments({ status: { $in: ['open', 'under_review'] } }),
+      StudentTeacherEnrollment.countDocuments({ status: 'ACCEPTED' }),
+      StudentTeacherEnrollment.countDocuments({ status: 'PENDING' }),
+      TeacherDemoBooking.countDocuments({ status: 'PENDING' }),
+      TeacherSubjectWaitlist.countDocuments({ status: 'waiting' }),
     ]);
 
     res.status(200).json({
@@ -65,6 +76,10 @@ export const getFoundationStats = async (req, res, next) => {
           },
           activeAssignments,
           openComplaints,
+          activeEnrollments,
+          pendingEnrollments,
+          pendingDemoBookings,
+          waitingWaitlistCount,
           auditLogsCount: totalAuditLogs,
         },
       },
@@ -616,6 +631,79 @@ export const listSensitiveContactAccessLogs = async (req, res, next) => {
       .sort({ timestamp: -1 })
       .limit(100);
     res.status(200).json({ success: true, data: { logs } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ═══ Admin Enrollment & Demo Booking Monitoring (Phase 5) ═══
+// GET /api/v1/admin/enrollments
+export const listAdminEnrollments = async (req, res, next) => {
+  try {
+    const { status } = req.query;
+    const filter = {};
+    if (status) filter.status = String(status).trim();
+
+    const enrollments = await StudentTeacherEnrollment.find(filter)
+      .populate('student', 'name email')
+      .populate('teacherProfile', 'displayName isVerified verificationStatus')
+      .sort({ createdAt: -1 })
+      .limit(100);
+
+    res.status(200).json({ success: true, data: { enrollments } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/v1/admin/demo-bookings
+export const listAdminDemoBookings = async (req, res, next) => {
+  try {
+    const { status } = req.query;
+    const filter = {};
+    if (status) filter.status = String(status).trim();
+
+    const demoBookings = await TeacherDemoBooking.find(filter)
+      .populate('student', 'name email')
+      .populate('teacherProfile', 'displayName isVerified verificationStatus')
+      .sort({ createdAt: -1 })
+      .limit(100);
+
+    res.status(200).json({ success: true, data: { demoBookings } });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// GET /api/v1/admin/roadmaps/shortages
+export const getAdminSubjectShortages = async (req, res, next) => {
+  try {
+    const waitingEntries = await TeacherSubjectWaitlist.find({ status: 'waiting' })
+      .populate('student', 'name email')
+      .sort({ createdAt: -1 })
+      .limit(200);
+
+    const summaryMap = new Map();
+    for (const entry of waitingEntries) {
+      const key = `${String(entry.subject).trim().toLowerCase()}::${String(entry.state || 'All').trim().toLowerCase()}`;
+      if (!summaryMap.has(key)) {
+        summaryMap.set(key, {
+          subject: entry.subject,
+          state: entry.state || 'Unspecified',
+          waitingCount: 0,
+        });
+      }
+      summaryMap.get(key).waitingCount += 1;
+    }
+
+    const shortages = Array.from(summaryMap.values()).sort((a, b) => b.waitingCount - a.waitingCount);
+    res.status(200).json({
+      success: true,
+      data: {
+        shortages,
+        waitlistEntries: waitingEntries,
+      },
+    });
   } catch (error) {
     next(error);
   }

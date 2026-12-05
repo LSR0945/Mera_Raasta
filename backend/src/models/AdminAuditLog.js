@@ -22,6 +22,8 @@ export const ADMIN_AUDIT_ACTIONS = [
   'ISSUE_WARNING',
   'RESTRICT_USER',
   'LIFT_RESTRICTION',
+  'MODIFY_ENROLLMENT',
+  'UPDATE_WAITLIST_STATUS',
   'SYSTEM_CONFIG_CHANGE',
 ];
 
@@ -38,6 +40,9 @@ const adminAuditLogSchema = new mongoose.Schema(
         'TeacherVerification',
         'ClassBatch',
         'TeacherStudentAssignment',
+        'TeacherDemoBooking',
+        'StudentTeacherEnrollment',
+        'TeacherSubjectWaitlist',
         'ModerationCase',
         'ClassroomRestriction',
         'System',

@@ -55,6 +55,12 @@ export default function TeacherDashboard() {
         </div>
         <div className="flex gap-2.5 flex-wrap">
           <Link
+            to="/dashboard/teacher/enrollments"
+            className="px-5 py-2.5 rounded-xl bg-amber-50 text-amber-900 border border-amber-200 text-sm font-bold hover:bg-amber-100 shadow-xs"
+          >
+            Demos &amp; Enrollments →
+          </Link>
+          <Link
             to="/dashboard/teacher/classroom"
             className="px-5 py-2.5 rounded-xl bg-zinc-900 text-white text-sm font-bold hover:bg-zinc-800 shadow-xs"
           >

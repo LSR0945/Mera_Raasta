@@ -10,6 +10,9 @@ export default function AdminFoundationPage() {
   const [teachers, setTeachers] = useState([]);
   const [relationships, setRelationships] = useState([]);
   const [complaints, setComplaints] = useState([]);
+  const [enrollments, setEnrollments] = useState([]);
+  const [demoBookings, setDemoBookings] = useState([]);
+  const [shortages, setShortages] = useState([]);
   const [contactLogs, setContactLogs] = useState([]);
   const [auditLogs, setAuditLogs] = useState([]);
   const [statusFilter, setStatusFilter] = useState('');
@@ -26,11 +29,14 @@ export default function AdminFoundationPage() {
     }
     setLoading(true);
     try {
-      const [stRes, tRes, relRes, compRes, cLogRes, logRes] = await Promise.all([
+      const [stRes, tRes, relRes, compRes, enrRes, demoRes, shortRes, cLogRes, logRes] = await Promise.all([
         adminAPI.getFoundationStats(),
         adminAPI.listTeachers(statusFilter ? { verificationStatus: statusFilter } : {}),
         adminAPI.listRelationships(),
         adminAPI.listComplaints(),
+        adminAPI.listEnrollments(),
+        adminAPI.listDemoBookings(),
+        adminAPI.getSubjectShortages(),
         adminAPI.getContactAccessLogs(),
         adminAPI.getAuditLogs({ limit: 30 }),
       ]);
@@ -38,6 +44,9 @@ export default function AdminFoundationPage() {
       setTeachers(tRes?.data?.data?.teachers || []);
       setRelationships(relRes?.data?.data?.relationships || []);
       setComplaints(compRes?.data?.data?.complaints || []);
+      setEnrollments(enrRes?.data?.data?.enrollments || []);
+      setDemoBookings(demoRes?.data?.data?.demoBookings || []);
+      setShortages(shortRes?.data?.data?.shortages || []);
       setContactLogs(cLogRes?.data?.data?.logs || []);
       setAuditLogs(logRes?.data?.data?.logs || []);
     } catch (err) {
@@ -158,10 +167,10 @@ export default function AdminFoundationPage() {
           {[
             { l: 'Students', v: stats.users?.students ?? 0 },
             { l: 'Verified Teachers', v: stats.teachers?.verified ?? 0 },
-            { l: 'Pending Review', v: stats.teachers?.pendingReview ?? 0 },
-            { l: 'Assignments', v: stats.activeAssignments ?? 0 },
+            { l: 'Active Enrollments', v: stats.activeEnrollments ?? 0 },
+            { l: 'Pending Enrollments', v: stats.pendingEnrollments ?? 0 },
+            { l: 'Subject Waitlist', v: stats.waitingWaitlistCount ?? 0 },
             { l: 'Open Complaints', v: stats.openComplaints ?? 0 },
-            { l: 'Audit Logs', v: stats.auditLogsCount ?? 0 },
           ].map((c, i) => (
             <div key={i} className="bg-white border border-zinc-200 rounded-2xl p-4 shadow-xs">
               <p className="text-[10px] font-bold text-zinc-500 uppercase">{c.l}</p>
@@ -175,6 +184,8 @@ export default function AdminFoundationPage() {
       <div className="bg-white border border-zinc-200 rounded-2xl p-2 flex gap-2 overflow-x-auto shadow-xs">
         {[
           { id: 'teachers', label: `Teachers (${teachers.length})` },
+          { id: 'enrollments', label: `Enrollments & Demos (${enrollments.length + demoBookings.length})` },
+          { id: 'shortages', label: `Subject Shortages (${shortages.length})` },
           { id: 'relationships', label: `Relationships (${relationships.length})` },
           { id: 'complaints', label: `Moderation Queue (${complaints.length})` },
           { id: 'contactLogs', label: `Contact Access Logs (${contactLogs.length})` },
@@ -333,6 +344,60 @@ export default function AdminFoundationPage() {
                     <span className="font-bold">{l.outcome}</span> | Reason: {l.reason}
                   </div>
                   <span className="text-zinc-400">{new Date(l.timestamp).toLocaleString()}</span>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      )}
+
+      {tab === 'enrollments' && (
+        <div className="grid md:grid-cols-2 gap-4">
+          <div className="bg-white border border-zinc-200 rounded-3xl p-6 shadow-xs space-y-3">
+            <h2 className="text-base font-extrabold text-zinc-900">Student Enrollments ({enrollments.length})</h2>
+            {enrollments.length === 0 ? (
+              <p className="text-xs text-zinc-500">No enrollments yet.</p>
+            ) : (
+              <div className="space-y-2 max-h-96 overflow-y-auto">
+                {enrollments.map((e) => (
+                  <div key={e._id} className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 text-xs flex justify-between gap-2">
+                    <span><strong>{e.student?.name}</strong> → {e.teacherProfile?.displayName} ({e.subject})</span>
+                    <span className="font-bold uppercase text-emerald-700">{e.status}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="bg-white border border-zinc-200 rounded-3xl p-6 shadow-xs space-y-3">
+            <h2 className="text-base font-extrabold text-zinc-900">Demo Class Bookings ({demoBookings.length})</h2>
+            {demoBookings.length === 0 ? (
+              <p className="text-xs text-zinc-500">No demo bookings yet.</p>
+            ) : (
+              <div className="space-y-2 max-h-96 overflow-y-auto">
+                {demoBookings.map((d) => (
+                  <div key={d._id} className="bg-zinc-50 border border-zinc-200 rounded-xl p-3 text-xs flex justify-between gap-2">
+                    <span><strong>{d.student?.name}</strong> → {d.teacherProfile?.displayName} ({d.subject})</span>
+                    <span className="font-bold uppercase text-amber-700">{d.status}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
+      {tab === 'shortages' && (
+        <div className="bg-white border border-zinc-200 rounded-3xl p-6 shadow-xs space-y-3">
+          <h2 className="text-lg font-extrabold text-zinc-900">Subject Teacher Shortages (From Waitlist)</h2>
+          {shortages.length === 0 ? (
+            <p className="text-xs text-zinc-500">No waiting subject shortages recorded.</p>
+          ) : (
+            <div className="grid sm:grid-cols-3 gap-3">
+              {shortages.map((s, i) => (
+                <div key={i} className="bg-amber-50 border border-amber-200 rounded-2xl p-4 text-xs">
+                  <p className="font-extrabold text-zinc-900">{s.subject}</p>
+                  <p className="text-zinc-600">State: {s.state}</p>
+                  <p className="text-amber-900 font-bold mt-1">{s.waitingCount} student(s) waiting</p>
                 </div>
               ))}
             </div>

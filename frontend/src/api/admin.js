@@ -13,4 +13,7 @@ export const adminAPI = {
   listComplaints: (params) => api.get('/admin/complaints', { params }),
   resolveComplaint: (id, data) => api.patch(`/admin/complaints/${id}/resolve`, data),
   getContactAccessLogs: () => api.get('/admin/contact-access-logs'),
+  listEnrollments: (params) => api.get('/admin/enrollments', { params }),
+  listDemoBookings: (params) => api.get('/admin/demo-bookings', { params }),
+  getSubjectShortages: () => api.get('/admin/roadmaps/shortages'),
 };

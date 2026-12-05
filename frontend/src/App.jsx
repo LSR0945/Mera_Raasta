@@ -18,6 +18,7 @@ const MentorDashboard = lazy(() => import('./pages/dashboard/MentorDashboard'));
 const TeacherDashboard = lazy(() => import('./pages/dashboard/TeacherDashboard'));
 const TeacherProfilePage = lazy(() => import('./pages/dashboard/TeacherProfilePage'));
 const TeacherClassroomPage = lazy(() => import('./pages/dashboard/TeacherClassroomPage'));
+const TeacherEnrollmentsPage = lazy(() => import('./pages/dashboard/TeacherEnrollmentsPage'));
 const TeachersDirectoryPage = lazy(() => import('./pages/dashboard/TeachersDirectoryPage'));
 const TeacherPublicProfilePage = lazy(() => import('./pages/dashboard/TeacherPublicProfilePage'));
 const AdminFoundationPage = lazy(() => import('./pages/dashboard/AdminFoundationPage'));
@@ -93,6 +94,7 @@ export default function App() {
           <Route path="/dashboard/teachers/:id" element={<TeacherPublicProfilePage />} />
           <Route path="/dashboard/teacher/profile" element={<TeacherProfilePage />} />
           <Route path="/dashboard/teacher/classroom" element={<TeacherClassroomPage />} />
+          <Route path="/dashboard/teacher/enrollments" element={<TeacherEnrollmentsPage />} />
           <Route path="/dashboard/safety-report" element={<SafetyReportPage />} />
           <Route path="/dashboard/admin" element={<AdminFoundationPage />} />
         </Route>

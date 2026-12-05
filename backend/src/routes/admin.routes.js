@@ -13,6 +13,9 @@ import {
   getAdminComplaintDetail,
   resolveAdminComplaint,
   listSensitiveContactAccessLogs,
+  listAdminEnrollments,
+  listAdminDemoBookings,
+  getAdminSubjectShortages,
 } from '../controllers/admin.controller.js';
 import { authenticate, requireSuperAdmin } from '../middleware/auth.js';
 import { sanitizeInput } from '../middleware/sanitize.js';
@@ -37,5 +40,10 @@ router.get('/admin/complaints', listAdminComplaints);
 router.get('/admin/complaints/:id', getAdminComplaintDetail);
 router.patch('/admin/complaints/:id/resolve', sanitizeInput, resolveAdminComplaint);
 router.get('/admin/contact-access-logs', listSensitiveContactAccessLogs);
+
+// Phase 5: Enrollment Monitoring & Subject Shortage Analytics
+router.get('/admin/enrollments', listAdminEnrollments);
+router.get('/admin/demo-bookings', listAdminDemoBookings);
+router.get('/admin/roadmaps/shortages', getAdminSubjectShortages);
 
 export default router;
